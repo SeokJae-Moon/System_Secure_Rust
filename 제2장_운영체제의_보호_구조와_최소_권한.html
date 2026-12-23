@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시스템보안개론 2주차 · 운영체제의 보호 구조와 최소 권한</title>
+<meta name="description" content="정보보호 전공 2학년을 위한 운영체제 자원 보호와 Rust 접근 정책 실습 세 가지">
+<style>*{box-sizing:border-box}
+:root{--ink:#192f40;--sub:#476074;--faint:#637586;--edge:#d8e2e6;--blue:#265a9e;--teal:#006d63;--pale:#eaf6f2;--amber:#9a4817;--deep:#102d40;--bar:65px;--side:264px;--scale:1;--mono:Consolas,"SFMono-Regular","Liberation Mono",Menlo,"Malgun Gothic","Noto Sans CJK KR",monospace}
+html{scroll-padding-top:calc(var(--bar) + 20px);color-scheme:light}
+body{margin:0;color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",Arial,sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-size:16px;line-height:1.73;letter-spacing:-.022em;background:#eff3f5;-webkit-text-size-adjust:100%}
+svg.ic{width:1.2em;height:1.2em;flex-shrink:0;display:inline-block;vertical-align:-.2em;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+b,strong{font-weight:700}button,select,textarea,input{font:inherit;letter-spacing:inherit;color:inherit}button,a{touch-action:manipulation}button{border:0;background:none;padding:0;cursor:pointer;line-height:1.5}a{color:var(--teal);text-decoration-color:#9ec4bc;text-underline-offset:.21em}button:disabled{cursor:default;opacity:.45}a:hover{text-decoration:underline}button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,div[role=button]:focus-visible,summary:focus-visible{outline:3px solid #e9a437;outline-offset:2px}
+a.btn,.btn,.solid{display:inline-flex;align-items:center;justify-content:center;gap:.5em;line-height:1.25;font-weight:700;border-radius:7px;text-decoration:none;padding:.76em 1.05em;min-height:40px;font-size:.88em}
+.btn:hover,.solid:hover{filter:brightness(.94)}button.solid,.zip{background:var(--teal);color:white}
+.skip{position:fixed;top:6px;left:6px;transform:translateY(-160%);background:white;padding:10px;z-index:999}.skip:focus{transform:none}
+.printonly,[hidden]{display:none!important}
+#sidenav{position:fixed;top:0;bottom:0;left:0;width:var(--side);background:#112d3e;color:#fff;display:flex;flex-direction:column;z-index:40;letter-spacing:-.02em}
+#sidenav a{text-decoration:none;color:inherit}
+.brand{padding:26px 22px 23px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff1f}
+.brand a{display:flex;align-items:center;gap:12px;line-height:1.35;font-weight:750;font-size:19px}
+.brandmark{color:#70dccc;display:grid;place-items:center;font-size:32px}
+.brand small{display:block;color:#b3c9d3;font-size:12px;margin-top:5px;font-weight:400;letter-spacing:.015em}
+.sidenavbody{overflow-y:auto;padding:17px 14px 20px;scrollbar-width:thin;scrollbar-color:#597684 #123042}
+.intro,.supportlink{display:flex;align-items:center;gap:9px;padding:8px 11px;font-size:14px}.intro b{color:#96eddb}.intro .ic{margin-left:auto;opacity:.75;width:15px;height:15px}
+.intro:hover,.supportlink:hover{background:#ffffff12;border-radius:6px}
+.minihead{font-size:12px;color:#98b6c5;font-weight:700;padding:18px 12px 7px;letter-spacing:.04em}
+.toc a{display:flex;gap:9px;align-items:center;border-radius:6px;padding:10px 11px;font-size:14px;line-height:1.55;margin:2px 0;color:#e4f0f5!important}
+.toc a i{font:600 13px var(--mono);width:25px;color:#99bccc;flex-shrink:0}
+.toc a:hover,.toc a.current{background:#ffffff10}.toc a.current{background:#184c57;color:white!important;box-shadow:inset 3px 0 #70dfc3}.toc a.current i{color:#8bf3d6}
+.short{margin-top:13px;border-top:1px solid #ffffff1e}.short a{padding-block:7px}.short a i{color:#f4bf8c}.short a.current{box-shadow:inset 3px 0 #f5c18f}
+.supportlink{margin-top:15px;color:#bcd3dd!important;font-size:13px}
+.sidenavfoot{padding:16px 20px;border-top:1px solid #ffffff1c;text-align:center;font-size:16px}.sidenavfoot .zip{width:100%;color:#103540!important;background:#9ee4d4}.sidenavfoot small{display:block;color:#aec5cf;font-size:12px;margin-top:8px}
+#menu,#shade,#shut{display:none}
+.stage{margin-left:var(--side)}
+.top{height:var(--bar);position:sticky;top:0;z-index:20;background:#fffffff9;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 clamp(16px,3vw,48px);border-bottom:1px solid var(--edge)}
+.lefttop,.crumb,.top button,.tools,.zoom{display:flex;align-items:center}.crumb{gap:12px;white-space:nowrap;min-width:0;overflow:hidden;font-size:14px}.crumb b{color:var(--teal)}.crumb i{color:#a5b4bd;font-style:normal}.lefttop{min-width:0}.crumb span{overflow:hidden;text-overflow:ellipsis}.tools{gap:8px}
+.top button{font-size:14px;white-space:nowrap;color:#274155;padding:8px 12px;gap:6px;font-weight:600;border-radius:6px}.top button:hover,.top [aria-pressed="true"]{background:var(--pale);color:var(--teal)}.zoom{margin-right:6px;border:1px solid var(--edge);border-radius:7px}.zoom button{padding:5px 10px}.zoom button+button{border-left:1px solid var(--edge);border-radius:0 6px 6px 0}
+#track{position:absolute;bottom:-1px;left:0;width:100%;height:3px}#track i{display:block;height:100%;background:#069984;width:6.25%;transition:width .18s}
+main{max-width:1040px;margin:0 auto;padding:30px clamp(14px,3.8vw,52px) 64px;outline:none}
+.paper{font-size:calc(17px * var(--scale));background:white;margin:0 0 24px;padding:clamp(26px,4.4vw,60px);border:1px solid #dae3e8;border-radius:12px;box-shadow:0 3px 6px #17394c04;scroll-margin-top:0}
+.js:not(.allmode) .paper.muted{display:none}
+.eyebrow{display:flex;align-items:center;gap:16px;line-height:1.4;color:var(--teal);font-weight:bold;font-size:.84em;letter-spacing:.02em;margin:0 0 12px}.eyebrow em{height:1px;flex:1;background:var(--edge)}.eyebrow small{color:var(--sub);font-weight:500;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.folio,.pfoot{display:none}
+h1,h2,h3,h4,p,figure{margin:0}h1,h2,h3,h4{line-height:1.36;letter-spacing:-.042em;color:#102f41}h1{font-size:clamp(1.85em,3.1vw,2.55em);font-weight:760}h2{font-size:1.85em;font-weight:750}h3{font-size:1.19em;margin-top:1.65em;margin-bottom:.62em}h4{font-size:1.05em}
+p{margin:.72em 0}p.lead{font-size:1.06em;color:#3b5262;margin:.72em 0 1.4em;line-height:1.73}
+p.caption,figcaption,.widget>small{color:#536879;font-size:.84em;line-height:1.65;margin:.65em 0}
+.inner>:last-child{margin-bottom:0}
+small{font-size:.83em}
+p code,li code,.note code,td code,th code,.ans code,.orows code,.caption code{font: .92em var(--mono);background:#edf3f6;color:#234d68;border-radius:4px;padding:.1em .24em;white-space:break-spaces;overflow-wrap:anywhere;letter-spacing:-.015em}
+kbd{font: .89em var(--mono);color:var(--ink);padding:.14em .38em;background:#f7f9fb;border:1px solid var(--edge);box-shadow:0 1px 0 #cbd7dc;border-radius:4px}
+.bullets{padding-left:1.3em;margin:.5em 0 1.2em}.bullets li{padding:.2em 0 .2em .16em}.bullets li::marker{color:#0d847a}
+.case{position:relative;border-radius:12px;overflow:hidden;background-color:var(--deep);background-image:linear-gradient(90deg,#a7e3ff08 1px,transparent 1px),linear-gradient(#a7e3ff08 1px,transparent 1px);background-size:26px 26px;color:#fff;padding:1.35em 1.65em}
+.casecap,.casefoot{display:flex;align-items:center;font-size:.86em;gap:12px;color:#d8e9ef}
+.casecap{justify-content:space-between;line-height:1.4}.casecap span:first-child{font-weight:700;color:#8ee6d2}
+.casefoot{padding-top:1.1em;border-top:1px solid #ffffff36;color:white}.casefoot .ic{color:#f3c88b;font-size:1.1em}
+.flow{display:flex;align-items:center;justify-content:space-between;gap:.6em;margin:1.3em 0}.flow>.ic{color:#68949e;font-size:1.2em}
+.node{min-width:0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#eef5f7;padding:1.1em .35em;border-radius:9px;line-height:1.5}
+.node>.ic{color:var(--teal);font-size:1.6em;margin-bottom:.36em}.node span{font-size:.84em;color:var(--sub)}
+.flow.night{margin:1.45em 0}.night .node{background:#204459;border:1px solid #ffffff2e}.night .node>.ic,.night>.ic{color:#9ce6db}.night .node:last-child>.ic{color:#ffcd88}.night .node span{color:#c2dce8}
+.casebtn{display:flex;justify-content:flex-end;gap:1.5em;margin-top:.7em}.casebtn a{font-size:.86em;text-decoration:none;font-weight:700}.casebtn .ic{margin-left:.2em}
+.toccap,.widgetcap{display:flex;align-items:baseline;justify-content:space-between;gap:.6em;flex-wrap:wrap}.toccap{margin-top:1.65em;margin-bottom:.6em}.toccap h3{margin:0}.toccap small,.widgetcap small{color:var(--sub);font-weight:400}
+.agendaBox{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:0 1.5em;margin:0 0 1.5em}
+.agenda{display:flex;align-items:baseline;gap:.65em;font-size:.88em;padding:.73em 0;border-top:1px solid var(--edge);color:var(--ink);line-height:1.5;text-decoration:none}
+.agenda b{font:700 .93em var(--mono);color:var(--teal)}.agenda small{font-weight:500;color:var(--faint);margin-left:auto;white-space:nowrap}.agenda:hover{color:var(--teal)}
+.scroll{overflow-x:auto;margin:1em 0;border-radius:0 0 6px 6px}
+table{border-collapse:collapse;width:100%;font-size:.93em;text-align:left;line-height:1.68;table-layout:fixed;border-bottom:1px solid #afc5ce}
+th,td{padding:.76em .85em;vertical-align:top;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
+thead th{border-top:2px solid #285068;background:#edf3f6;color:#1d4055;font-weight:700}
+tbody th{font-weight:650;color:#20485d}tr:last-child>*{border-bottom:0}tbody th small{font-weight:400;color:#566d7a;display:block;word-break:normal}
+.yes{color:var(--teal)}.blue{color:var(--blue)}.no{color:var(--amber)}
+.note,.solve,.widget,.quiz,.trust{margin:1.2em 0;border-radius:8px}.note{padding:1em 1.18em;background:#eef8f5;color:#214940;font-size:.94em;border-left:4px solid #168b7b;border-radius:0 7px 7px 0}.note b{display:flex;align-items:center;gap:.4em;color:#046459;margin-bottom:.2em}.note.amber{background:#fff6ea;color:#633b17;border-color:#da914b}.note.amber b{color:#854514}
+.solve{background:#fbfcfd;border:1px solid var(--edge);font-size:.94em}.solve summary{font-weight:bold;color:#244e66;cursor:pointer;padding:.85em 1em;list-style:none;display:flex;align-items:baseline;gap:.6em}.solve summary::-webkit-details-marker{display:none}.solve summary::after{content:'＋';font-size:1.1em;margin-left:auto;color:var(--teal)}.solve[open] summary::after{content:'−'}.ans{padding:0 1.1em 1em;color:#3f5565}
+.orows{margin:1em 0;font-size:.94em}.orows>div{display:grid;grid-template-columns:minmax(82px,19%) 1fr;gap:1em;border-top:1px solid var(--edge);padding:.73em .15em}.orows>div:last-child{border-bottom:1px solid var(--edge)}.orows b{color:var(--teal)}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:.7em}
+.tri>div{background:#edf6f5;padding:1em;border-top:3px solid #08766a;border-radius:0 0 8px 8px;color:#055a55}.tri>div:nth-child(2){background:#edf3fb;color:#214d86;border-color:#315f9c}.tri>div:nth-child(3){background:#fff3e8;color:#8a4318;border-color:#ba6f36}
+.tri strong{font:700 1.9em Georgia,serif;display:inline-block;margin-right:.32em}.tri b{font-size:1.04em}.tri small{display:block;font-size:.84em;font-family:Georgia,serif;letter-spacing:0}.tri span{font-size:.94em;display:block;color:var(--ink);line-height:1.6;margin-top:.7em}
+.bottom{display:flex;align-items:center;justify-content:space-between;gap:10px}.bottom a{display:flex;align-items:center;gap:10px;background:white;border:1px solid var(--edge);border-radius:7px;padding:12px 18px;font-size:14px;font-weight:bold;text-decoration:none}.bottom a:last-child{background:var(--teal);color:#fff;margin-left:auto}
+
+
+.widget{background:#f5f8fa;border:1px solid var(--edge);padding:1.22em}.widgetcap{font-weight:700;color:#21465a;margin-bottom:.72em}
+.quiz{border-top:1px solid var(--edge);border-radius:0;padding:.9em 0 0;margin:1em 0;font-size:.95em}
+.quiz>b{font-weight:650}.options,.samples{display:flex;gap:.5em;flex-wrap:wrap;margin-top:.72em}
+.options button,.samples button,.local .btn{font-size:.89em;border:1px solid #b9cad2;background:#fff;padding:.48em .9em;border-radius:5px}
+.options button:hover,.samples button:hover{border-color:var(--teal)}.options button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:white}.options button.wrong{background:#fff0df;color:#854514;border-color:#d5a076}
+.feed:not(:empty){color:#116052;font-size:.95em;background:var(--pale);border-radius:6px;padding:.66em .86em;margin-top:.63em}.feed.retry:not(:empty){color:#8c4617;background:#fff5e7}
+label{display:block;font-size:.86em;font-weight:650;color:#425c6e}select,input,textarea{padding:.6em .8em;border-radius:6px;border:1px solid #b3c6d0;display:block;background:white;font-weight:400;width:100%;min-width:0;margin-top:.31em;font-size:1em;line-height:1.5}select{font-size:1.08em;color:#183e54}
+.rowinputs,.riskpair,.riskchoose{display:grid;gap:.85em;align-items:center}.rowinputs{grid-template-columns:1.2fr 1.2fr .9fr}
+.riskpair{grid-template-columns:1fr 1.35fr;gap:1.3em}.riskchoose{grid-template-columns:1fr 1fr}.riskchoose output{grid-column:span 2;padding:.6em .8em;background:#f0f5f7;border-radius:5px;font-size:.9em}.matrix table{text-align:center;font-size:.86em}.matrix th,.matrix td{padding:.68em .4em;vertical-align:middle}.matrix th:first-child{width:32%}.r0{background:#ebf6ef;color:#146146}.r1{background:#fff4df;color:#835011}.r2{background:#ffebe9;color:#923f30}.matrix .chosen{outline:2.5px solid currentColor;outline-offset:-3px;font-weight:700}
+.verdict,#demores{margin-top:1em;padding:.77em .95em;border-radius:6px;background:#e4f3ec;color:#115c49;font-size:.93em}.verdict.reject,#demores.reject{color:#7c411e;background:#fff0e4}.verdict b{margin-right:.65em}
+.trust{background:#eff4f7;padding:1.4em 1.05em}.trust figcaption{margin:1em 0 0}
+.zones{display:grid;grid-template-columns:1fr 4.5em 1.3fr 4.5em 1fr;gap:0;text-align:center;align-items:stretch}
+.zones>div:not(.borderstep){display:flex;flex-direction:column;align-items:center;justify-content:center;background:white;border:1px solid #c8d9e3;border-radius:6px;padding:.95em .25em}
+.zones>div>div{color:var(--teal);font-weight:700;line-height:1.4;font-size:.92em}.zones>div b{font-size:.84em;margin:.45em 0 .18em}.zones small{font-size:.75em;color:var(--sub)}.borderstep{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;color:#894010}.borderstep:before{content:'';position:absolute;top:0;bottom:0;border-left:2px dashed #dc975b}.borderstep span,.borderstep>.ic{background:#eff4f7;z-index:1;position:relative}.borderstep span{white-space:nowrap;font-size:.76em;padding:.3em .15em;font-weight:bold}.borderstep .ic{font-size:1.45em}
+#rsteps{margin-top:1em}#rsteps>div{display:grid;grid-template-columns:5.6em 4.5em auto;gap:.6em;align-items:baseline;font-size:.89em;padding:.5em 0;border-top:1px solid var(--edge)}#rsteps .idle{color:#607789}
+.steps{list-style:none;padding:0;counter-reset:steps;margin:1em 0}
+.steps li{position:relative;counter-increment:steps;margin:1.05em 0;padding-left:2.45em}.steps li:before{content:counter(steps);font:700 .92em var(--mono);width:1.84em;height:1.84em;color:#067366;display:grid;place-items:center;background:#e5f4f0;position:absolute;left:0;top:.02em;border-radius:50%}.steps li>div{font-size:.94em;margin-top:.1em;color:#374f61}
+.zipbar,.local{display:flex;align-items:center;justify-content:space-between;gap:1em;color:var(--sub);flex-wrap:wrap}.zipbar{padding:.83em 1em;border-radius:7px;background:#eef7f5}.local{margin-top:.5em}.response textarea{height:7em;resize:vertical}
+.cmd,.codebox{border-radius:9px;background:#112a3c;color:#f0f6fa;margin:1em 0;overflow:hidden;letter-spacing:0}.cmhead,.codebar{display:flex;align-items:center;justify-content:space-between;gap:.5em;font-size:.83em;padding:.6em 1.12em;background:#1e3c50;color:#d6e5ef;line-height:1.55}
+.cmhead b{display:flex;align-items:center;gap:.55em;font-weight:600}.copy{color:#b4e8dc;display:flex;align-items:center;gap:.45em;font-size:.97em;font-weight:600;padding:.2em .4em;white-space:nowrap;border-radius:4px}.copy:hover{background:#ffffff22}.codebar>span{font-family:var(--mono)}.codebar i{font-style:normal;color:#b6cdd9;font-size:.9em;margin-left:.45em}.codebar b{color:#fff}.raw{font:.91em/1.73 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:1em 1.1em}
+.tiphow{font-size:.79em;color:#bed7e5;line-height:1.6;padding:.75em 1.25em;background:#163447;border-bottom:1px solid #ffffff14;letter-spacing:0}.tiphow span{display:inline-grid;place-items:center;background:#98e4cf;color:#123345;border-radius:50%;font:700 .92em var(--mono);margin-right:.4em;width:1.35em;height:1.35em}
+.codebody{overflow-x:auto;padding:.8em 0 1em;font:.91em/1.82 var(--mono);--ln:3.5em;scrollbar-color:#6b8593 #102839}
+.line{display:flex;min-width:100%;width:max-content;white-space:pre;align-items:baseline;position:relative;border-left:3px solid transparent;padding-right:1em}.line code{font:inherit;letter-spacing:0}.line.help{cursor:help;border-color:#57998f}.line.help:hover,.line.help.now,.line.help:focus-visible{background:#245764;border-left-color:#b3f4d7;outline-offset:-2px}
+.ln{text-align:right;position:relative;min-width:var(--ln);margin-right:1.05em;color:#92adbe;user-select:none;font:inherit;text-decoration:none;font-size:.88em}.help .ln:before{content:'?';position:absolute;left:.7em;color:#95dccb;font-weight:700}.line.help.now .ln,.line.help:hover .ln{color:white}
+.kw{color:#98c8ff}.str{color:#f3ce94}.fn{color:#8ce8cb}.op{color:#c9b7ff}.at{color:#93dbeb}
+.bubble{position:fixed;z-index:160;width:min(386px,calc(100vw - 20px));max-height:calc(100vh - 24px);border:1px solid #569488;border-radius:10px;background:#fff;color:#203c4b;box-shadow:0 6px 30px #001d3040;padding:13px 18px 14px;font-size:15px;line-height:1.68;cursor:auto}
+.triangle{width:13px;height:13px;background:white;position:absolute;left:var(--x,34px);border-left:1px solid #569488;border-top:1px solid #569488;transform:translateX(-50%) rotate(45deg);top:-7px}.bubble.above .triangle{top:auto;bottom:-7px;transform:translateX(-50%) rotate(225deg)}.bubhead{display:flex;justify-content:space-between;align-items:center;color:var(--teal);font:600 13px var(--mono);letter-spacing:0}.bubhead button{display:grid;place-items:center;width:26px;height:26px;color:#345a6a}.bubble>b{display:block;color:#0b6459;font-size:17px;margin:.08em 0 .23em}.bubble small{display:block;color:#607789;margin-top:.55em;font-size:12px}#bubtext{max-height:42vh;overflow-y:auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;color:white;background:#113848;padding:12px 22px;z-index:180;border-radius:8px;box-shadow:0 4px 12px #0a334030;font-size:14px}
+.inline{display:flex;gap:.5em;align-items:stretch;margin:.3em 0 .7em}.inline input{margin:0;flex:1}.samples{margin:.7em 0}.samples button{font-size:.84em;padding:.35em .65em}#demores{margin-bottom:.6em;white-space:pre-wrap}#demores b{display:block}.refs{display:grid;grid-template-columns:1fr 1fr;gap:1.1em}.refline{font-size:.9em;border-top:1px solid var(--edge);padding-top:.72em}.refline span{color:var(--sub);display:block;font-size:.94em}.refline>div{font-size:.9em;margin-top:.4em}.refline a{display:inline}
+dialog{border:1px solid var(--edge);border-radius:12px;padding:24px;width:min(95vw,610px);color:var(--ink)}dialog::backdrop{background:#102d4066}dialog textarea{font:14px/1.65 var(--mono);height:45vh;margin:1em 0}dialog h3{margin:0}
+
+
+@media screen and (min-width:1500px){:root{--side:288px}.toc a{font-size:15px}main{max-width:1100px}}
+@media screen and (max-height:840px){.brand{padding:18px 20px}.sidenavbody{padding:10px 13px}.toc a{padding:8px 10px}.short a{padding:6px 10px}.short{margin-top:10px}.minihead{padding-top:12px}.supportlink{margin-top:9px}.sidenavfoot{padding:11px 14px}.sidenavfoot small{margin-top:5px}}
+@media screen and (max-width:1090px){
+:root{--side:275px;--bar:57px}.stage{margin-left:0}#sidenav{transform:translateX(-101%);transition:transform .16s ease;visibility:hidden}
+.showmenu #sidenav{transform:none;visibility:visible}.showmenu #shade{display:block;position:fixed;inset:0;background:#051e3080;z-index:39;width:100%;height:100%}
+#shut,#menu{display:flex;align-items:center;gap:6px}#shut{padding:5px}#menu{padding:8px 10px 8px 0}.crumb{margin-left:10px;border-left:1px solid var(--edge);padding-left:16px}
+}
+@media screen and (max-width:760px){
+main{padding:14px 10px 38px}.paper{font-size:calc(16px * var(--scale));margin-bottom:14px;padding:28px 22px}.tools{gap:2px}.top{padding:0 14px}.top button{padding:7px 9px;font-size:13px}.zoom{margin-right:2px}.zoom button{padding:5px 8px} .crumb{font-size:13px;gap:7px}
+h1{font-size:1.88em}h2{font-size:1.6em}p.lead{font-size:1em}.case{padding:1.2em}.flow{gap:.38em}.flow>.ic{font-size:1em}.riskpair{grid-template-columns:1fr}
+.agendaBox{grid-template-columns:1fr;grid-auto-flow:row;grid-template-rows:auto}.agenda{font-size:.95em}.tri{gap:.45em}.tri>div{padding:.85em .72em}.tri small{font-size:.73em}.tri b{font-size:1em}.tri strong{font-size:1.5em}
+table{font-size:.9em}.scroll table{min-width:555px}.scroll{border-right:1px solid var(--edge)}th,td{padding:.7em .6em}.codebody,.raw{font-size:.86em}.wide{display:none}.refs{grid-template-columns:1fr}
+}
+@media screen and (max-width:630px){
+:root{--bar:52px}.crumb{display:none}.top{padding:0 12px}.top button{font-size:13px;gap:4px;padding:8px}.tools{gap:3px}.zoom button{padding:5px 7px}
+main{padding:0 0 32px}.paper{border-radius:0;border:0;border-bottom:1px solid var(--edge);padding:26px 18px;line-height:1.72}
+h1{font-size:1.78em}h2{font-size:1.52em}h3{font-size:1.14em}.eyebrow{font-size:.78em;gap:.45em}.eyebrow small{font-size:.9em}.eyebrow .ic{display:none}
+.case{padding:1em .9em}.casecap{font-size:.76em;gap:6px}.casefoot{font-size:.85em;line-height:1.6}.flow{gap:4px}.node{padding:.95em .15em;font-size:.88em}.node span{font-size:.81em}.node>.ic{font-size:1.5em}.flow>.ic{font-size:.75em}.night .node{padding:.78em .14em;font-size:.83em}
+.tri{grid-template-columns:1fr}.tri>div{padding:.75em .95em}.tri small{display:inline;margin-left:.7em;font-size:.89em}.tri span{margin-top:.2em}
+.scroll{overflow:visible;border:0}.scroll table,.scroll tr,.scroll th,.scroll td,.scroll tbody{display:block;width:100%;min-width:0}.scroll table{border:0;font-size:.94em}.scroll thead,.scroll colgroup{display:none}.scroll tr{margin:.8em 0;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
+.scroll th{background:#eff4f8;color:#204b65;padding:.48em .8em}.scroll th br{display:none}.scroll th small{display:inline;margin-left:7px}
+.scroll td{display:grid;grid-template-columns:minmax(5.3em,30%) 1fr;gap:.6em;padding:.6em .76em;align-items:start}.scroll td:before{content:attr(data-label);font-size:.86em;font-weight:650;color:var(--sub);padding-top:.08em}
+.scroll td>.tdcont{min-width:0}.steps li{padding-left:2.12em}.orows>div{grid-template-columns:1fr;gap:.22em}
+.zones{display:flex;flex-direction:column}.borderstep{height:2.6em;flex-direction:row;gap:7px}.borderstep:before{width:100%;border-top:2px dashed #db9153;border-left:0;top:50%}.borderstep>.ic{transform:rotate(90deg);font-size:1.1em}.zones>div:not(.borderstep){padding:.68em .2em}.trust{padding:.85em}
+.rowinputs{grid-template-columns:1fr 1fr}.rowinputs label:first-child{grid-column:1/-1}.widget{padding:1em}.options button{padding:.46em .7em}.codebody{font-size:.84em;line-height:1.74;overflow-x:hidden;--ln:3em}
+.line{white-space:pre-wrap;width:auto;min-width:0;padding-right:.55em;align-items:flex-start}.line code{word-break:normal;overflow-wrap:anywhere;min-width:0;flex:1;display:block}.ln{margin-right:.65em}.help .ln:before{left:.38em}.codebox,.cmd{margin:1em -6px}.raw{font-size:.86em;line-height:1.6}.codebar i{display:none}.tiphow{font-size:.76em;padding:.68em 1em}.cmd .cmhead,.codebar{font-size:.79em;padding:.7em .95em}
+#rsteps>div{grid-template-columns:1fr 1fr;gap:0}.tracewhy{grid-column:1/-1}.bottom{padding:0 10px}.bottom a{font-size:13px;padding:11px 12px}.bottom a:last-child{text-align:right}.zipbar{gap:.5em}.local{gap:.4em}}
+@media screen and (max-width:370px){.top button{font-size:12px;padding:7px 6px}.top .ic{width:14px}.paper{padding-inline:14px}.casecap{font-size:.7em}.node span{font-size:.79em}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@page{size:A4;margin:0}
+@media print{
+:root{--side:0px;--bar:0px;--scale:1}html,body{margin:0;padding:0;background:white;width:210mm;letter-spacing:-.017em;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.screen,.skip,button,.options,.feed,.casebtn,dialog,#sidenav,.tools,#shade,.top,.tiphow,.copy,.toast,.bubble{display:none!important}
+.printonly{display:block!important}.stage,main{margin:0;padding:0;width:auto;max-width:none}
+.js:not(.allmode) .paper.muted{display:block!important}.paper,.paper[hidden]{position:relative;display:block!important;width:210mm;height:296.75mm;margin:0;padding:19.8mm 16mm 18mm;border:0;border-radius:0;box-shadow:none;break-after:page;page-break-after:always;line-height:1.63;font-size:10.8pt;overflow:visible}
+.paper:last-of-type{break-after:auto;page-break-after:auto}
+.folio,.pfoot{position:absolute;left:16mm;right:16mm;display:flex;align-items:center;justify-content:space-between;font-size:8.4pt;line-height:1.6;color:#4c6774}
+.folio{top:8mm;padding-bottom:2mm;border-bottom:1.5px solid #17455a}.folio span:first-child{font-weight:bold;color:#12354a}.folio i{font-style:normal;margin:0 5px;color:#78919f}
+.pfoot{bottom:7mm;padding-top:2.25mm;border-top:1px solid #bbccd3}.pfoot b{font:700 8.5pt var(--mono);color:var(--teal)}
+a{color:var(--teal);text-decoration:none}.eyebrow{font-size:9.6pt;margin:0 0 2.2mm}.eyebrow small{font-size:8.5pt}
+h1{font-size:24.5pt}h2{font-size:20.5pt}h3{font-size:13.2pt;margin:1.1em 0 .5em}p{margin:.62em 0}p.lead{font-size:1.045em;line-height:1.67;margin:.6em 0 1.05em}
+p.caption,figcaption{font-size:.86em;line-height:1.55}.bullets{margin:.5em 0 1em}.bullets li{padding:.2em 0}
+.cover .case{padding:1.45em 1.6em}.casecap,.casefoot,.node span{font-size:.91em}.case .node{padding:1.25em .3em}.flow{margin:1em 0}.flow.night{margin:1.3em 0}.toccap{margin-top:1.5em}.agendaBox{margin:0 0 1.4em}.agenda{font-size:.93em;padding:.82em 0}.agendaBox a{color:#193849}
+.scroll{overflow:visible;margin:.85em 0}.scroll td,.scroll th{padding:.7em .75em}table{font-size:.94em;line-height:1.59}
+.note,.solve,.quiz,.trust,.orows{margin:.92em 0}.note{padding:.86em 1.05em}.solve summary{padding:.74em 1em .42em}.solve summary:after{display:none}.ans{padding:.05em 1.05em .83em}
+details:not([open])>div{display:block!important}details::details-content{content-visibility:visible;display:block}
+.tri>div{padding:.85em}.quiz{padding:.68em 0 0;line-height:1.54}.key{margin:.28em 0 .35em;color:#35665e}.key b{color:#00604e}
+.riskpair{display:block}.matrix{max-width:90%;margin:1.05em auto}.matrix .chosen{outline:0;font-weight:400}.matrix th,.matrix td{padding:.58em .4em}.steps li{margin:.83em 0}.steps li>div{line-height:1.62}
+.orows>div{padding:.65em .12em}.zones{grid-template-columns:1fr 4.1em 1.28fr 4.1em 1fr}.trust{padding:1.1em}
+.paper.compact{font-size:10.45pt;line-height:1.58}.compact h3{font-size:12.3pt;margin:.98em 0 .46em}.compact .scroll td,.compact .scroll th{padding:.59em .72em}.compact .note{padding:.67em .97em}
+.compact p.lead{line-height:1.55;margin-bottom:.91em}
+.cmd,.codebox{border:1px solid #cad8df;border-radius:5px;overflow:visible;background:#f5f8fa;color:#132e42;margin:.75em 0}
+.cmhead,.codebar{font-size:8.55pt;background:#e2ebf0;color:#244355;line-height:1.46;padding:.44em 1em}.codebar b,.codebar i{color:#1d4259}
+.codebody{overflow:visible;font-size:9.55pt;line-height:1.53;padding:.62em 0;--ln:3em}
+.raw{padding:.62em 1em;font-size:9.2pt;line-height:1.55}.line{border:0!important;background:transparent!important;outline:0!important}
+.ln,.line .ln,.line.help.now .ln,.line.help:hover .ln{color:#567080!important}.help .ln:before{display:none}.kw{color:#234888;font-weight:700}.str{color:#93420b}.fn{color:#01685f}.op{color:#734e9c}.at{color:#395b8a}
+.lab .orows>div{padding:.5em 0}.lab .orows{margin:.72em 0}.lab .scroll td,.lab .scroll th{padding:.44em .68em}.lab .codebody{font-size:9.6pt}
+.tests .codebody{line-height:1.33;font-size:9.4pt}.tests .line:has(code:empty){height:.68em}.lab3 .codebody{line-height:1.49}
+.lines{height:4em;background:repeating-linear-gradient(transparent,transparent calc(2em - 1px),#bccecf calc(2em - 1px),#bccecf 2em)}
+.refs{gap:1em}.refline{font-size:.92em}.refline>div{line-height:1.75}.support td code{font-size:.92em}.support .scroll td,.support .scroll th{padding:.63em .78em}
+}
+
+
+@media print{
+ .paper.compact{font-size:10.3pt;line-height:1.55}
+ .paper .scroll td,.paper .scroll th{padding:.62em .72em}
+ .paper.compact .scroll td,.paper.compact .scroll th{padding:.53em .7em}
+ .paper.lab .scroll td,.paper.lab .scroll th{padding:.42em .68em}
+ .lab:not(.tests) .codebody{line-height:1.43}
+ .lab .codebody .line:has(code:empty){height:.88em}
+ .lab .raw{padding:.47em .9em}
+ .lab .cmd,.lab .codebox{margin:.62em 0}
+ .lab .orows>div{padding:.44em 0}
+ .lab#lab1 h3{margin-top:.68em}
+ .paper#lab1 .caption{font-size:8.5pt}
+ .cover .agenda{padding:.97em 0;font-size:.96em}
+ .cover .case{margin:1.5em 0 1.6em}
+ .cover .bullets li{padding:.31em 0}
+ #s1 .flow{margin:.87em 0}
+ #s1 .node{padding:.88em .4em}
+ #s1 .note{padding:.75em .95em}
+ .tests .codebody .line:has(code:empty){height:.72em}
+}
+
+.terms{margin:1.2em 0;padding:1em 1.16em;background:#eef7f5;border-radius:7px;color:#214c45;font-size:.93em}.terms p{margin:.24em 0 0}.terms>b{color:#07665b}
+@media screen{
+ .line{width:100%;min-width:0;white-space:pre-wrap;align-items:flex-start}
+ .line code{min-width:0;word-break:normal;overflow-wrap:anywhere;display:block;flex:1}
+ .codebody{overflow-x:visible}
+ .top{background:white}.codebar .copy{font-weight:650}
+ .codebox{scroll-margin-top:calc(var(--bar) + 15px)}
+}
+@media print{
+ .terms{margin:.78em 0;padding:.73em .95em}
+ .support .scroll th,.support .scroll td{padding:.51em .72em}
+}
+
+
+.layers,.memoryfig{margin:1em 0;padding:1.12em;background:#f3f7f8;border:1px solid var(--edge);border-radius:10px}
+.layers>div:not(.cross){background:white;padding:1em 1.28em;border-left:4px solid var(--teal);border-radius:3px 7px 7px 3px}
+.layers .laytag{font-weight:bold;font-size:1.05em;color:var(--teal)}
+.laytag small{margin-left:.48em;font-weight:500;letter-spacing:.01em}
+.layers>div p{margin:.17em 0 0}
+.layers>div>small,.memhead small,.memrow small{color:var(--sub)}
+.layers>div:last-child:not(.cross){background:#15394e;color:white;border-color:#80cddb}.layers>div:last-child .laytag{color:#a0eee0}.layers>div:last-child>small{color:#d2e4f2}
+.cross,.memhead,.runtools,.cmdsplit{display:flex;justify-content:space-between;align-items:center;gap:.8em}
+.cross{font-size:.86em;color:#1f4c66;font-weight:600;padding:.64em 1.5em}
+.memhead{margin-bottom:.68em}.memhead b{color:#1b5364}.memrow{display:grid;grid-template-columns:1fr 24% 1fr;align-items:stretch;text-align:center}
+.memrow+.memrow{margin-top:.7em}
+.memrow>div{background:white;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.66em .34em;border-radius:6px;border:1px solid #c6dadf;line-height:1.55}
+.memrow>div:first-child{border-left:4px solid #177d72}.memrow+.memrow>div:first-child{border-left-color:#356ba8}
+.memrow>span{display:flex;align-items:center;justify-content:center;gap:.35em;font-size:.84em;color:#245672}
+.memrow>div:last-child{background:#e7f4ef;border-color:#c4dfd6}.memrow+.memrow>div:last-child{background:#e8f0fb;border-color:#c3d8ea}
+.memrow>div.justwrote:last-child{background:#fff1d3;border-color:#a56326;color:#824c15}
+.runtools{justify-content:flex-end;margin-top:.85em;flex-wrap:wrap;gap:.58em}
+.plain{color:#24536b;border:1px solid #b4cbd5;background:white}
+#stages{margin:.98em 0 .6em}.srow{display:grid;grid-template-columns:6em 5.1em 1fr;align-items:baseline;gap:.6em;font-size:.9em;padding:.7em .75em;border-top:1px solid var(--edge)}.srow>span:nth-child(2){font-weight:700}.srow.latest{background:white;border-left:3px solid #127469}
+.srow.pending{color:#607789}
+.rights{display:grid;grid-template-columns:repeat(3,1fr);gap:.7em}.rights>div{background:#fff;border:1px solid var(--edge);border-radius:7px;padding:.72em .95em}.rights b{display:block;font-size:.94em;padding-bottom:.4em;border-bottom:1px solid var(--edge)}
+.rights label{display:flex;gap:.5em;align-items:center;padding:.35em;margin:.22em 0 0;cursor:pointer;font-size:.92em;font-weight:500;color:#15374a}
+.rights input{width:1.18em;height:1.18em;margin:0;accent-color:var(--teal)}.rights label.over,.rights label.miss{background:#ffede0;color:#7e370a;border-radius:4px}
+.policyTable td.hit,.policyTable td.stop{font-weight:700}.policyTable td.hit{color:#00594c;background:#ddf4ea;box-shadow:inset 0 0 0 2px #15786d}.policyTable td.stop{color:#864316;background:#fff0df;box-shadow:inset 0 0 0 2px #ce8742}
+#simtrace{margin-top:1em}#simtrace>div{display:grid;grid-template-columns:7.25em 1fr;gap:.8em;padding:.62em 0;font-size:.93em;border-top:1px solid var(--edge)}
+.cmdsplit{margin:1em 0}.cmdsplit>div{flex:1;background:#e7f5f0;border-radius:6px;padding:.91em;text-align:center}
+.cmdsplit>div:last-child{background:#ecf2fa}.cmdsplit b{font:600 1em var(--mono);letter-spacing:-.02em;color:#153749}.cmdsplit small{display:block;color:var(--sub);margin-top:.18em}
+.cmdsplit i{font:700 1.15em var(--mono);color:var(--amber)}
+.case .casebtn{gap:1.1em}
+@media screen and (max-width:630px){
+.cross{padding:.68em .12em;font-size:.76em;gap:.3em}.layers,.memoryfig{padding:.85em}.layers>div:not(.cross){padding:.73em .76em}.memhead{align-items:flex-start;flex-wrap:wrap;gap:.25em}
+.memrow{grid-template-columns:1fr 18% 1fr;font-size:.87em}.memrow>span{flex-direction:column}.memrow small{font-size:.83em;overflow-wrap:anywhere}
+.srow,.rights{grid-template-columns:1fr}.srow{grid-template-columns:1.2fr 1fr;gap:0;font-size:.88em}.srow>span:nth-child(3){grid-column:1/-1}
+.rights>div{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:.2em;align-items:center;padding:.54em}.rights b{border:0;padding:0;font-size:.83em}.rights label{font-size:.86em;margin:0;padding:.25em;gap:.32em}
+.runtools .btn,.runtools .solid{padding:.6em .8em;font-size:.81em}.runtools{gap:.4em}.cmdsplit{flex-direction:column;gap:3px}.cmdsplit>div{width:100%}#simtrace>div{grid-template-columns:1fr;gap:3px}.casebtn{justify-content:space-between;gap:.3em}.casebtn a{font-size:.82em}.casebtn .ic{margin:0}
+}
+@media print{
+ .layers,.memoryfig{padding:.8em;margin:.88em 0}.layers>div:not(.cross){padding:.67em 1.05em}
+ .memrow>div{padding:.68em .35em}.memrow+.memrow{margin-top:.6em}
+ .steps li{margin:.83em 0}
+ .policyTable td.hit,.policyTable td.stop{color:inherit;background:transparent;font-weight:400;box-shadow:none}
+ .labthree .codebody{font-size:9.15pt!important;line-height:1.32!important}
+ .labtwo .codebody{line-height:1.33!important}
+ .tests .codebody{line-height:1.31!important;font-size:9.25pt!important}
+ .cmdsplit>div{padding:.7em .91em}
+ .lab .line code{font-variant-ligatures:none}
+}
+
+
+@media print{
+ .checkpaper,.fillanswer{margin:1.12em 0;padding:.82em 1.13em;border:1px solid #bdd3d8;border-radius:6px;background:#f5f9fa;font-size:.95em}
+ .checkgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.8em;margin-top:.5em}.checkgrid>div{display:flex;flex-direction:column;gap:.15em}.checkgrid b{color:#12584e}.fillanswer>div{margin-top:.75em;color:#274f61}
+ #wrap .lines{height:8em}
+ #prepare .scroll td,#prepare .scroll th{padding-block:.46em}
+ #s8 .orows>div{padding:.77em .12em}
+ #s4 .memrow>div{padding:.85em .35em}
+ #s4 .steps li{margin:.95em 0}
+}
+
+</style></head><body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs><symbol id="ico-mark" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6c0 5.5 3.3 9 8.5 11 5.2-2 8.5-5.5 8.5-11V5Z"/><path d="m8 12 2.6 2.6 5.6-6"/></symbol><symbol id="ico-file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7Z"/><path d="M14 2v5h5M8 12h8m-8 4h6"/></symbol><symbol id="ico-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v2Z"/></symbol><symbol id="ico-terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol><symbol id="ico-next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol><symbol id="ico-prev" viewBox="0 0 24 24"><path d="M21 12H4m7-7-7 7 7 7"/></symbol><symbol id="ico-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol><symbol id="ico-check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol><symbol id="ico-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></symbol><symbol id="ico-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6Z"/><path d="M17 11h1"/></symbol><symbol id="ico-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></symbol><symbol id="ico-all" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/></symbol><symbol id="ico-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol><symbol id="ico-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol><symbol id="ico-book" viewBox="0 0 24 24"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3ZM21 4h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5Z"/></symbol><symbol id="ico-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol><symbol id="ico-arrowup" viewBox="0 0 24 24"><path d="M12 21V4m-7 7 7-7 7 7"/></symbol><symbol id="ico-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6"/></symbol><symbol id="ico-warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/></symbol></defs></svg>
+<a class="skip" href="#maincontent">본문으로 건너뛰기</a>
+<button id="shade" aria-label="목차 닫기" class="screen"></button>
+<aside id="sidenav" class="screen">
+<div class="brand"><a href="#start"><span class="brandmark"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-mark"/></svg></span><span>시스템보안개론<small>정보보호 전공  &nbsp; / &nbsp;  2학년</small></span></a><button id="shut" aria-label="목차 닫기"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-close"/></svg></button></div>
+<div class="sidenavbody">
+<a href="#start" class="intro"><b>2주차</b> <span>수업 안내</span><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-arrowup"/></svg></a>
+<nav aria-label="강의 목차" class="toc"><div class="minihead">강의 목차</div><a href="#s1" data-section="1"><i>2.1</i><span>운영체제가 보호하는 자원</span></a><a href="#s2" data-section="2"><i>2.2</i><span>사용자 모드와 커널 모드</span></a><a href="#s3" data-section="3"><i>2.3</i><span>시스템 호출과 접근 검사</span></a><a href="#s4" data-section="4"><i>2.4</i><span>프로세스 격리</span></a><a href="#s5" data-section="5"><i>2.5</i><span>최소 권한의 원칙</span></a><a href="#s6" data-section="6"><i>2.6</i><span>가상 실습실의 접근 정책표</span></a><a href="#s7" data-section="7"><i>2.7</i><span>Rust 정책 검사기</span></a><a href="#s8" data-section="8"><i>2.8</i><span>판정 결과 확인</span></a></nav>
+<nav aria-label="Rust 실습 바로가기" class="toc short"><div class="minihead">Rust 실습 바로가기</div><a href="#s7" data-direct="s7"><i>01</i><span>읽기와 쓰기 비교</span></a><a href="#lab2" data-direct="lab2"><i>02</i><span>허용 규칙 조회</span></a><a href="#lab3" data-direct="lab3"><i>03</i><span>거부 이유 구분</span></a><a href="#s8" data-direct="s8"><i>✓</i><span>판정 결과 비교</span></a><a href="#tests" data-direct="tests"><i>✓</i><span>자동 테스트</span></a></nav>
+<a class="supportlink" href="#support"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-book"/></svg> 실행 문제와 참고 자료</a>
+</div><div class="sidenavfoot"><a href="#zip" class="zip btn" download="Week02_Rust_VSCode.zip"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-down"/></svg><span>실습 ZIP 받기</span></a><small>Windows 11 · VS Code · Rust</small></div>
+</aside>
+<div class="stage">
+<header class="screen top">
+<div class="lefttop"><button id="menu" type="button" aria-controls="sidenav" aria-expanded="false"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-list"/></svg><span>목차</span></button><div class="crumb"><b>2주차</b><i>/</i><span id="curr">수업 안내</span></div></div>
+<div class="tools"><div class="zoom" aria-label="글자 크기"><button title="글자 작게" aria-label="글자 작게" id="smaller">가−</button><button title="글자 크게" aria-label="글자 크게" id="larger">가+</button></div>
+<button id="viewall" title="전체 보기 전환" aria-pressed="false"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-all"/></svg><span>전체 보기</span></button>
+<button id="print" title="전체 교안 인쇄"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-print"/></svg><span>인쇄</span></button></div>
+<div id="track"><i></i></div>
+</header>
+<main tabindex="-1" id="maincontent"><article class="paper cover" id="start" data-ch="1" data-p="1" aria-label="운영체제의 보호 구조와 최소 권한">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.1 &nbsp; 운영체제가 보호하는 자원</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>제2주  ·  과제 마감 뒤의 채점 업무</span><em></em></div>
+    <h1>운영체제의 보호 구조와 최소 권한</h1>
+    <p class="lead">마감이 끝난 뒤, 담당 조교가 학생 답안에서 오탈자를 발견했습니다.<br class="wide"> 원본을 고칠 때와 의견란에 정정 내용을 쓸 때 필요한 권한은 같을까요?</p>
+    <div class="case">
+<div class="casecap"><span>채점 업무 &nbsp; / &nbsp; 담당 조교 T01</span><span><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg> 제출 마감 후</span></div>
+<div class="flow night"><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-file"/></svg><b>D03 제출본</b><span>답안 읽기</span></div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-person"/></svg><b>담당 조교</b><span>내용 검토</span></div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-file"/></svg><b>F01 의견 초안</b><span>의견 저장</span></div></div>
+<div class="casefoot"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-lock"/></svg><span>조교에게 필요한 작업과, 실수로 원본을 덮어쓸 수 있는 작업을 구분해 보세요.</span></div></div>
+<div class="casebtn screen"><a href="#s1">수업 시작 <svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg></a><a href="#s6">정책표 보기 <svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-list"/></svg></a><a href="#prepare">실습 준비 <svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg></a></div>
+<h3>오늘 수업에서 할 일</h3>
+<ul class="bullets"><li>파일을 열 때 프로그램이 운영체제에 무엇을 요청하고 어떤 결과를 받는지 설명합니다.</li><li>사용자 모드와 커널 모드를 구분하고, 두 프로그램이 같은 주소를 서로 다르게 쓸 수 있는 이유를 설명합니다.</li><li>과제 제출 시스템의 규칙을 표로 적고 Rust 검사기로 읽기 허용, 쓰기 거부, 미등록 자원 거부를 확인합니다.</li></ul>
+<div class="toccap"><h3>수업 순서</h3><small>총 240분 예시 · 휴식 별도</small></div>
+<div class="agendaBox"><a href="#s1" class="agenda"><b>2.1</b><span>운영체제가 보호하는 자원</span><small>20분</small></a><a href="#s2" class="agenda"><b>2.2</b><span>사용자 모드와 커널 모드</span><small>20분</small></a><a href="#s3" class="agenda"><b>2.3</b><span>시스템 호출과 접근 검사</span><small>30분</small></a><a href="#s4" class="agenda"><b>2.4</b><span>프로세스 격리</span><small>25분</small></a><a href="#s5" class="agenda"><b>2.5</b><span>최소 권한의 원칙</span><small>25분</small></a><a href="#s6" class="agenda"><b>2.6</b><span>가상 실습실의 접근 정책표</span><small>25분</small></a><a href="#s7" class="agenda"><b>2.7</b><span>Rust 정책 검사기</span><small>65분</small></a><a href="#s8" class="agenda"><b>2.8</b><span>판정 결과 확인</span><small>30분</small></a></div>
+<p class="caption">정보보호 전공 2학년 · 1주차의 수강생과 담당 조교 사례를 이어 갑니다.<br>Windows 11 · VS Code · Rust stable · MSVC &nbsp; | &nbsp; 합성 자료만 사용합니다.</p>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>01 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper " id="s1" data-ch="1" data-p="2" aria-label="운영체제가 보호하는 자원">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.1 &nbsp; 운영체제가 보호하는 자원</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.1  ·  자원 보호</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 20분</small></div>
+    <h2>운영체제가 보호하는 자원</h2>
+    <p class="lead">학생이 강의안 한 쪽을 인쇄합니다. 화면에서는 버튼을 한 번 누르지만, 컴퓨터 안에서는 파일을 읽고, 내용을 메모리에 담고, 프린터로 작업을 보냅니다.</p>
+    <div class="flow "><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-file"/></svg><b>파일</b><span>강의안 내용 읽기</span></div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-chip"/></svg><b>메모리</b><span>인쇄할 쪽 구성</span></div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg><b>장치</b><span>프린터에 작업 전달</span></div></div>
+<h3>각 자원에서는 무엇을 보호할까요?</h3>
+<div class="scroll"><table class=""><colgroup><col style="width:15%"><col style="width:40%"><col style="width:45%"></colgroup><thead><tr><th scope="col">자원</th><th scope="col">문제가 생긴다면</th><th scope="col">운영체제의 역할</th></tr></thead><tbody><tr><th scope="row">파일</th><td>읽기만 필요한 학생이 원본에 저장하면 다른 학생도 바뀐 자료를 받습니다.</td><td>파일을 열 때 요청한 권한을 확인하고, 허용한 작업 범위에서 쓰도록 합니다.</td></tr><tr><th scope="row">메모리</th><td>다른 프로그램이 인쇄 중인 내용을 덮어쓰면 엉뚱한 내용이 출력될 수 있습니다.</td><td>프로세스마다 별도의 주소 공간을 준비하고 CPU와 함께 읽기·쓰기 가능한 영역을 제한합니다.</td></tr><tr><th scope="row">장치</th><td>여러 프로그램이 프린터에 동시에 명령을 보내면 각자의 출력 작업이 섞일 수 있습니다.</td><td>인쇄 서비스가 작업 순서를 관리하고 드라이버가 장치에 맞는 방식으로 요청을 전달합니다.</td></tr></tbody></table></div>
+<h3>모든 프로그램이 스스로 검사하면 충분할까요?</h3>
+<p>한 편집기가 ‘저장’ 버튼을 숨겨도 다른 프로그램으로 같은 파일에 쓰기를 요청할 수 있습니다. 파일을 관리하는 운영체제에도 권한 검사가 있어야 여러 프로그램에 공통 규칙을 적용할 수 있습니다.</p>
+<div class="orows"><div><b>운영체제</b><span>운영체제(OS)는 여러 프로그램 사이에서 자원을 나누고 사용 범위를 관리합니다. Windows가 한 예입니다.</span></div><div><b>드라이버</b><span>운영체제와 장치가 요청과 응답을 주고받도록 돕는 소프트웨어입니다. 응용 프로그램이 장치마다 다른 명령을 모두 알 필요가 줄어듭니다.</span></div></div>
+<details class="solve"><summary>이미 메모리에 올라온 강의안에서 글자 하나를 읽을 때도 매번 운영체제를 호출할까요?</summary><div class="ans">일반적으로 그렇지 않습니다. 운영체제가 메모리의 접근 범위를 설정하면 CPU가 주소를 변환하면서 권한을 확인합니다. 접근할 수 없는 영역에 대한 예외가 생기면 운영체제가 처리합니다.</div></details>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>02 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper " id="s2" data-ch="2" data-p="3" aria-label="사용자 모드와 커널 모드">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.2 &nbsp; 사용자 모드와 커널 모드</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.2  ·  실행 권한</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 20분</small></div>
+    <h2>사용자 모드와 커널 모드</h2>
+    <p class="lead">컴퓨터에서 명령을 실행하는 중앙처리장치(CPU)는 실행 모드에 따라 사용할 수 있는 명령을 제한합니다. Windows의 일반 앱과 운영체제 핵심 코드는 서로 다른 모드에서 실행됩니다.</p>
+    <div class="layers">
+<div><div class="laytag"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg> 사용자 모드 <small>User mode</small></div><p>문서 편집기, 브라우저, 이번 주 Rust 프로그램</p><small>입력 해석 · 자료 비교 · 화면 출력 요청</small></div>
+<div class="cross"><span>↓ 운영체제 서비스 요청</span><span>↑ 결과 또는 오류 반환</span></div>
+<div><div class="laytag"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-chip"/></svg> 커널 모드 <small>Kernel mode</small></div><p>Windows 커널과 여러 핵심 구성 요소</p><small>메모리 보호 설정 · 권한 검사 · 장치 요청 처리</small></div>
+</div>
+<p><b>커널</b>은 자원 관리와 보호를 담당하는 운영체제의 핵심 부분입니다. CPU가 커널 모드로 전환하면 정해진 진입점에서 운영체제의 코드가 요청을 처리합니다.</p>
+<div class="scroll"><table class=""><colgroup><col style="width:22%"><col style="width:39%"><col style="width:39%"></colgroup><thead><tr><th scope="col">구분</th><th scope="col">사용자 모드</th><th scope="col">커널 모드</th></tr></thead><tbody><tr><th scope="row">직접 가능한 일</th><td>자기 프로세스에서 허용된 메모리 사용, 정책표 비교</td><td>보호 설정 변경 등 특권이 필요한 명령 수행</td></tr><tr><th scope="row">제한과 책임</th><td>보호된 커널 영역을 임의로 변경할 수 없습니다.</td><td>요청한 주체와 권한을 확인하고 자원 사용을 중재합니다.</td></tr><tr><th scope="row">오류의 영향</th><td>잘못된 접근은 대개 해당 프로세스 안에서 처리됩니다.</td><td>중대한 오류가 나면 운영체제 전체가 멈출 수 있습니다.</td></tr></tbody></table></div>
+<div class="quiz" data-good="0"><b>관리자 계정으로 실행한 VS Code의 일반 편집 코드는 어느 모드에서 실행될까요?</b><div class="options"><button type="button" data-ans="0">사용자 모드</button><button type="button" data-ans="1">커널 모드</button></div><div class="feed" aria-live="polite" data-why="계정의 권한과 CPU 실행 모드는 별개의 기준입니다. 관리자로 실행해도 일반 편집 코드는 사용자 모드에서 동작합니다."></div><div class="printonly key"><b>사용자 모드</b> · 계정의 권한과 CPU 실행 모드는 별개의 기준입니다. 관리자로 실행해도 일반 편집 코드는 사용자 모드에서 동작합니다.</div></div>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>이 구분을 기억하세요</b><div>Windows에는 사용자 모드에서 실행되는 서비스와 드라이버도 있습니다. 실행 모드와 프로그램의 이름이나 소속을 일대일로 대응시키면 안 됩니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>03 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact" id="s3" data-ch="3" data-p="4" aria-label="시스템 호출과 접근 검사">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.3 &nbsp; 시스템 호출과 접근 검사</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.3  ·  요청과 응답</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 30분</small></div>
+    <h2>시스템 호출과 접근 검사</h2>
+    <p class="lead">자료를 열려면 프로그램은 어떤 자료를 어떤 방식으로 사용할지 운영체제에 알려야 합니다. 여기서는 이미 존재하는 로컬 강의안 파일을 읽기용으로 여는 상황을 살펴봅니다.</p>
+    <p><b>시스템 호출</b>은 사용자 모드의 코드가 커널의 서비스를 요청하는 통로입니다. 개발자는 보통 운영체제나 언어가 제공하는 함수로 이 서비스를 이용합니다. 이런 기능을 호출하는 방법을 정한 약속이 <b>API</b>(Application Programming Interface)입니다. API 하나가 항상 시스템 호출 하나와 대응하지는 않습니다.</p>
+<ol class="steps"><li><b>요청할 파일과 작업을 정합니다.</b><div>자료실 프로그램은 사용자가 수강생인지 확인한 뒤, D02에 대응하는 파일을 찾아 읽기에 필요한 권한만 요청합니다.</div></li><li><b>운영체제에 열기 요청을 전달합니다.</b><div>Windows에서 파일을 여는 API의 한 예는 <code>CreateFileW</code>입니다. 이미 있는 파일도 열 수 있습니다. 내부에서 필요한 시스템 호출을 통해 커널에 처리를 요청합니다.</div></li><li><b>커널이 요청한 접근 범위를 검사합니다.</b><div>일반적인 파일 열기에서는 요청자의 보안 정보와 파일의 보호 설정, 요청한 권한을 대조합니다. 여기서는 다른 특수 권한이나 공유 충돌이 없는 경우를 가정합니다.</div></li><li><b>결과를 받아 다음 작업을 결정합니다.</b><div>열기에 성공하면 프로그램은 열린 파일을 가리키는 값인 <b>핸들</b>을 받습니다. 읽기를 마치면 핸들을 닫습니다. 열기에 실패하면 오류를 확인하고, 유효한 핸들이 없는 상태에서 읽기를 진행하지 않습니다.</div></li></ol>
+<h3>접근 검사에서 대조하는 세 가지</h3>
+<div class="scroll"><table class=""><colgroup><col style="width:22%"><col style="width:32%"><col style="width:46%"></colgroup><thead><tr><th scope="col">확인할 것</th><th scope="col">Windows에서 쓰는 정보</th><th scope="col">이 사례에서의 의미</th></tr></thead><tbody><tr><th scope="row">누구인가?</th><td>접근 토큰 <small>Access token</small></td><td>요청을 수행하는 계정과 소속 그룹 등의 보안 정보입니다.</td></tr><tr><th scope="row">무엇을 원하는가?</th><td>요청한 접근권한</td><td>파일 내용 읽기만 필요한지, 쓰기까지 필요한지 구분합니다.</td></tr><tr><th scope="row">무엇을 허용했는가?</th><td>파일의 보안 설명자와 임의 접근 제어 목록(DACL)</td><td>해당 파일에 대해 어떤 사용자나 그룹에 어떤 권한을 허용하거나 거부할지 정한 정보입니다.</td></tr></tbody></table></div>
+<p class="caption">DACL은 Discretionary Access Control List의 약자입니다. Windows는 사용자와 그룹별 허용·거부 항목을 살피며 항목 순서도 결과에 영향을 줄 수 있습니다. 2.6에서 만들 표는 허용 항목만 담아 규칙을 단순화합니다.</p>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>핸들을 받은 뒤에도 범위가 있습니다</b><div>읽기 전용 핸들로 내용을 쓰려고 하면 해당 쓰기 작업은 허용되지 않습니다. 파일을 한 번 열었다는 이유로 모든 작업이 가능해지지 않습니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>04 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper " id="trace" data-ch="3" data-p="5" aria-label="어느 단계에서 멈췄을까요?">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.3 &nbsp; 시스템 호출과 접근 검사</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.3  ·  요청 추적</span><em></em></div>
+    <h2>어느 단계에서 멈췄을까요?</h2>
+    <p class="lead">수업 서비스가 여러 학생의 요청을 같은 Windows 계정으로 처리한다고 가정합니다. 이때 서비스는 학생별 수업 규칙을, 운영체제는 실행 계정에 부여된 파일 권한을 확인합니다.</p>
+    <figure class="trust"><div class="zones">
+<div><div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-person"/></svg> 수강생</div><b>S01 · D02</b><small>읽기 또는 쓰기 선택</small></div>
+<div class="borderstep"><span>요청</span><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg></div>
+<div><div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg> 수업 서비스</div><b>학생별 규칙 검사</b><small>수강생과 작업 대조</small></div>
+<div class="borderstep"><span>열기</span><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg></div>
+<div><div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-file"/></svg> Windows</div><b>파일 접근 검사</b><small>실행 계정 기준</small></div>
+</div><figcaption>서비스 단계에서 거부하면 파일을 열기 위한 요청은 발생하지 않습니다. 앞 단계의 허용은 뒤 단계의 성공을 보장하지 않습니다.</figcaption></figure>
+<div class="widget screen"><div class="widgetcap">요청을 한 단계씩 따라가세요<small>가상 상황 · 실제 파일 사용 없음</small></div>
+<label>비교할 상황<select id="caseSelect"><option value="0" selected>① 강의안 읽기 · 두 단계 모두 허용</option><option value="1">② 강의안 쓰기 · 수업 규칙에서 거부</option><option value="2">③ 강의안 읽기 · 실행 계정에 읽기 권한 없음</option><option value="3">④ 강의안 읽기 · 대상 파일이 사라짐</option></select></label>
+<div id="stages" aria-live="polite"></div><div class="runtools"><button class="btn plain" id="traceReset">처음으로</button><button class="btn plain" id="traceAll">결과까지</button><button class="solid" id="traceNext">다음 단계 <svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg></button></div></div>
+<h3>같은 실패 메시지에도 원인은 다릅니다</h3>
+<div class="scroll"><table class=""><colgroup><col style="width:25%"><col style="width:15%"><col style="width:23%"><col style="width:37%"></colgroup><thead><tr><th scope="col">요청 상황</th><th scope="col">수업 규칙</th><th scope="col">Windows 단계</th><th scope="col">서비스의 응답</th></tr></thead><tbody><tr><th scope="row">① S01이 D02를 읽음</th><td>허용</td><td>읽기용 열기 성공</td><td>읽기 성공 후 내용을 표시하고 핸들을 닫습니다.</td></tr><tr><th scope="row">② S01이 D02에 씀</th><td>거부</td><td>열기 요청 없음</td><td>강의안 쓰기 권한이 없다고 안내합니다.</td></tr><tr><th scope="row">③ 실행 계정의 읽기 권한이 없음</th><td>허용</td><td>접근 거부</td><td>권한 설정을 확인합니다. 성공으로 표시하지 않습니다.</td></tr><tr><th scope="row">④ 대상 파일이 사라짐</th><td>허용</td><td>파일을 찾지 못함</td><td>파일 위치와 상태를 확인합니다.</td></tr></tbody></table></div>
+<details class="solve"><summary>②에서 Windows 계정의 권한을 늘리면 학생이 저장할 수 있을까요?</summary><div class="ans"><b>아니요.</b> 서비스가 이미 학생의 요청을 거부했습니다. 운영체제에 파일 열기를 요청하는 단계까지 가지 않았습니다. 권한을 늘리면 다른 작업의 위험만 커질 수 있습니다.</div></details>
+<div class="quiz" data-good="0"><b>③에서 프로그램이 먼저 확인할 사항은 무엇인가요?</b><div class="options"><button type="button" data-ans="0">실행 계정의 권한</button><button type="button" data-ans="1">강의안의 글자 수</button><button type="button" data-ans="2">학생의 편집기 종류</button></div><div class="feed" aria-live="polite" data-why="서비스가 파일을 열 때 사용하는 계정과 요청한 권한을 확인합니다. 학생의 역할만으로 원인을 판단하지 않습니다."></div><div class="printonly key"><b>실행 계정의 권한</b> · 서비스가 파일을 열 때 사용하는 계정과 요청한 권한을 확인합니다. 학생의 역할만으로 원인을 판단하지 않습니다.</div></div>
+<aside class="note amber"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-warn"/></svg>구분할 말</b><div>“등록된 자원”, “규칙이 허용한 요청”, “실제 작업 성공”은 각각 별개의 사실입니다. D02가 등록되어 있어도 저장된 파일이 사라졌을 수 있습니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>05 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact" id="s4" data-ch="4" data-p="6" aria-label="프로세스 격리">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.4 &nbsp; 프로세스 격리</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.4  ·  메모리 보호</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 25분</small></div>
+    <h2>프로세스 격리</h2>
+    <p class="lead">답안 뷰어와 채점 메모장이 같은 숫자의 메모리 주소를 쓴다면, 한쪽에 입력한 내용이 다른 쪽에도 덮어써질까요?</p>
+    <p><b>프로세스</b>는 실행 중인 프로그램의 한 단위입니다. 각 프로세스는 자신에게 주어진 <b>가상 주소 공간</b>을 사용합니다. 주소는 그 공간 안에서 위치를 나타내는 번호입니다.</p>
+<figure class="memoryfig">
+<div class="memhead"><b>프로세스별 주소 변환</b><small>수업용 예시 · 서로 다른 전용 영역</small></div>
+<div class="memrow"><div><b>A · 답안 뷰어</b><small>가상 주소 0x120000</small></div><span><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg> A의 변환표</span><div><small>물리 메모리 영역 7</small><b id="memA">답안 42</b></div></div>
+<div class="memrow"><div><b>B · 채점 메모장</b><small>가상 주소 0x120000</small></div><span><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg> B의 변환표</span><div><small>물리 메모리 영역 12</small><b id="memB">검토 전</b></div></div>
+<div class="runtools screen"><button class="btn plain" id="memReset">초기화</button><button class="solid" id="memWrite">B의 메모 바꾸기</button></div>
+<figcaption id="memResult" aria-live="polite">두 주소의 숫자는 같아도 A는 영역 7, B는 영역 12에 연결됩니다. B의 메모를 바꾸어도 A의 답안은 그대로입니다.</figcaption>
+</figure>
+<h3>왜 서로 다른 내용이 보일까요?</h3>
+<ol class="steps"><li><b>운영체제가 프로세스별 연결 정보를 준비합니다.</b><div>어떤 가상 주소가 어느 물리 메모리 영역에 연결되고 어떤 접근이 가능한지 표로 관리합니다. 이 표를 페이지 테이블이라고 합니다.</div></li><li><b>CPU가 현재 프로세스의 주소를 해석합니다.</b><div>CPU의 메모리 관리 장치(MMU, Memory Management Unit)가 해당 프로세스의 연결 정보를 사용합니다. 같은 숫자가 서로 다른 위치를 가리킬 수 있습니다.</div></li><li><b>권한을 벗어난 접근은 멈춥니다.</b><div>메모리 보호 규칙과 맞지 않으면 CPU가 예외를 발생시킵니다. 운영체제가 해결할 수 없는 잘못된 접근은 해당 프로그램의 오류나 종료로 이어질 수 있습니다.</div></li></ol>
+<details class="solve"><summary>두 프로세스는 데이터를 전혀 주고받을 수 없을까요?</summary><div class="ans">운영체제가 제공하는 통신 방법을 쓰거나 권한을 갖춘 프로세스끼리 일부 메모리를 명시적으로 공유할 수 있습니다. 같은 프로세스 안의 여러 실행 흐름인 스레드는 기본적으로 주소 공간을 함께 씁니다.</div></details>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>격리의 범위</b><div>프로세스의 전용 메모리가 분리되어 있어도 같은 파일에 대한 쓰기가 두 계정 모두에게 허용될 수 있습니다. 파일 접근에는 별도의 권한 규칙이 필요합니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>06 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper " id="s5" data-ch="5" data-p="7" aria-label="최소 권한의 원칙">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.5 &nbsp; 최소 권한의 원칙</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.5  ·  업무와 접근 범위</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 25분</small></div>
+    <h2>최소 권한의 원칙</h2>
+    <p class="lead">사용자와 프로그램에는 맡은 일을 수행하는 데 필요한 만큼만 권한을 줍니다. 어떤 자료를 어떤 작업에 쓰는지 먼저 확인하면, 불필요한 권한을 골라낼 수 있습니다.</p>
+    <h3>담당 조교 T01에게 맡긴 일</h3>
+<p>조교는 강의안에서 기준을 확인하고 학생의 답안을 읽습니다. 이전에 작성한 채점 의견을 다시 열어 내용을 보완한 뒤 저장합니다. 과제는 이미 마감되었고 학생이 제출한 원본은 보존해야 합니다.</p>
+<div class="scroll"><table class=""><colgroup><col style="width:25%"><col style="width:29%"><col style="width:46%"></colgroup><thead><tr><th scope="col">업무</th><th scope="col">필요한 작업</th><th scope="col">과도한 권한을 주면</th></tr></thead><tbody><tr><th scope="row">채점 기준 확인</th><td>D02 강의안 읽기</td><td>강의안에 쓰기까지 가능하면 원본을 잘못 저장할 수 있습니다.</td></tr><tr><th scope="row">답안 검토</th><td>D03 제출본 읽기</td><td>오탈자를 고치려다 제출 당시의 증거를 바꿀 수 있습니다.</td></tr><tr><th scope="row">의견 이어 쓰기</th><td>F01 의견 초안 읽기와 쓰기</td><td>원본까지 바꿀 필요는 없습니다. 의견은 별도 자료에 남깁니다.</td></tr></tbody></table></div>
+<div class="widget screen"><div class="widgetcap">조교의 권한을 직접 정해 보세요<small>필요한 작업만 선택</small></div>
+<div class="rights"><div><b>D02 강의안</b><label><input type="checkbox" value="D02:read" aria-label="D02 읽기"> 읽기</label><label><input type="checkbox" value="D02:write" aria-label="D02 쓰기"> 쓰기</label></div><div><b>D03 제출본</b><label><input type="checkbox" value="D03:read" aria-label="D03 읽기"> 읽기</label><label><input type="checkbox" value="D03:write" aria-label="D03 쓰기"> 쓰기</label></div><div><b>F01 의견 초안</b><label><input type="checkbox" value="F01:read" aria-label="F01 읽기"> 읽기</label><label><input type="checkbox" value="F01:write" aria-label="F01 쓰기"> 쓰기</label></div></div>
+<div class="runtools"><button class="btn plain" id="rightNone">모두 해제</button><button class="btn plain" id="rightAll">모두 선택</button><button class="solid" id="rightCheck">권한 확인</button></div>
+<div class="verdict" id="rightRes" aria-live="polite">선택을 마친 뒤 ‘권한 확인’을 누르세요.</div></div>
+<div class="printonly checkpaper"><b>담당 조교에게 필요한 작업만 표시하세요.</b><div class="checkgrid"><div><b>D02 · 강의안</b><span>□ 읽기　 □ 쓰기</span></div><div><b>D03 · 제출본</b><span>□ 읽기　 □ 쓰기</span></div><div><b>F01 · 의견 초안</b><span>□ 읽기　 □ 쓰기</span></div></div></div>
+<h3>너무 많아도, 너무 적어도 문제가 됩니다</h3>
+<div class="orows"><div><b>과도한 권한</b><span>읽기와 쓰기를 세 자료에 모두 주면 두 원본을 실수로 덮어쓸 수 있습니다. 읽는 사람에게 쓰기를 주지 않으면 사고가 나도 변경 가능한 범위가 줄어듭니다.</span></div><div><b>부족한 권한</b><span>세 자료에 읽기만 주면 학생의 원본은 보호되지만 조교가 채점 의견을 저장할 수 없습니다. 실무에서는 업무가 끝난 뒤 더 이상 필요 없는 권한도 회수합니다.</span></div></div>
+<div class="quiz" data-good="1"><b>T01이 제출본에서 오탈자를 발견했습니다. 어떤 처리가 이 업무에 맞을까요?</b><div class="options"><button type="button" data-ans="0">원본에 직접 저장</button><button type="button" data-ans="1">별도 의견에 기록</button><button type="button" data-ans="2">모든 쓰기 금지</button></div><div class="feed" aria-live="polite" data-why="제출 당시의 답안을 보존하면서 채점에 필요한 기록을 남길 수 있습니다."></div><div class="printonly key"><b>별도 의견에 기록</b> · 제출 당시의 답안을 보존하면서 채점에 필요한 기록을 남길 수 있습니다.</div></div>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>두 원칙의 차이</b><div>최소 권한은 어떤 규칙을 넣을지 결정하는 기준입니다. 기본 거부는 해당 요청을 허용하는 규칙이 없을 때 내릴 결론입니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>07 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper " id="s6" data-ch="6" data-p="8" aria-label="가상 실습실의 접근 정책표">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.6 &nbsp; 가상 실습실의 접근 정책표</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.6  ·  규칙 설계</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 25분</small></div>
+    <h2>가상 실습실의 접근 정책표</h2>
+    <p class="lead">과제 마감 후의 한 시점만 생각합니다. S01과 S02는 같은 반 학생이고 T01은 담당 조교입니다. D03은 S02의 제출본입니다. 아직 공개하지 않은 채점 의견 초안 F01은 조교만 사용합니다.</p>
+    <h3>사용자와 자원이 만나는 칸에서 작업을 찾습니다</h3>
+<div class="scroll"><table class="policyTable"><colgroup><col style="width:25%"><col style="width:22%"><col style="width:28%"><col style="width:25%"></colgroup><thead><tr><th scope="col">사용자</th><th scope="col">D02 · 강의안</th><th scope="col">D03 · S02의 제출본</th><th scope="col">F01 · 의견 초안</th></tr></thead><tbody><tr><th scope="row">S01 · 학생</th><td>읽기</td><td>없음</td><td>없음</td></tr><tr><th scope="row">S02 · 제출자</th><td>읽기</td><td>읽기</td><td>없음</td></tr><tr><th scope="row">T01 · 담당 조교</th><td>읽기</td><td>읽기</td><td><b class="yes">읽기, 쓰기</b></td></tr></tbody></table></div>
+<p class="caption">각 칸에는 허용된 작업만 적었습니다. ‘없음’은 읽기와 쓰기를 모두 거부한다는 뜻입니다. 별도의 거부 규칙이나 우선순위는 두지 않습니다.</p>
+<div class="widget screen"><div class="widgetcap">정책표의 한 칸을 골라 보세요<small>3명 × 자원 3개 × 작업 2개</small></div>
+<div class="rowinputs"><label>사용자<select id="gridU"><option value="S01" selected>S01 · 학생</option><option value="S02">S02 · 제출자</option><option value="T01">T01 · 담당 조교</option></select></label><label>자원<select id="gridR"><option value="D02" selected>D02 · 강의안</option><option value="D03">D03 · 제출본</option><option value="F01">F01 · 의견 초안</option></select></label><label>작업<select id="gridA"><option value="read">read · 읽기</option><option value="write" selected>write · 쓰기</option></select></label></div><div id="matrixVerdict" class="verdict" aria-live="polite"></div></div>
+<div class="printonly fillanswer">표에서 T01의 행을 찾아 두 요청의 결과를 적으세요.<div> D03 쓰기　________________　　F01 쓰기　________________</div></div>
+<h3>세 값 중 하나만 바꿔 비교하기</h3>
+<div class="orows"><div><b>작업 변경</b><span>S01이 D02를 <b>읽으면 허용</b>됩니다. 같은 학생이 같은 자료에 <b>쓰면 거부</b>됩니다. 해당 칸에 읽기만 있기 때문입니다.</span></div><div><b>사용자 변경</b><span>D03을 읽는 사람이 S01이면 거부합니다. S02는 제출자이므로 읽을 수 있습니다. 둘 다 학생이라는 사실만으로 결과가 같아지지 않습니다.</span></div><div><b>자원 변경</b><span>T01이 D03에 쓰면 거부합니다. 같은 조교가 F01에 쓰면 허용합니다. 수정하는 대상이 달라졌습니다.</span></div></div>
+<details class="solve"><summary>총 18가지 요청 가운데 몇 가지를 허용할까요?</summary><div class="ans">S01은 1개, S02는 2개, T01은 4개 작업을 허용합니다. 합계 <b>7개 허용, 11개 거부</b>입니다. F01의 읽기와 쓰기는 서로 다른 두 요청으로 셉니다. 미등록 자원은 이 18가지에 포함하지 않았습니다.</div></details>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>1주차의 규칙과 연결하기</b><div>1주차에 학생은 마감 전까지 자신의 제출본을 고칠 수 있었습니다. 이번 주 표는 마감 후를 가정하므로 S02도 D03을 읽기만 할 수 있습니다. 시간 조건은 코드에서 따로 계산하지 않습니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>08 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact" id="prepare" data-ch="6" data-p="9" aria-label="한 칸을 한 줄의 규칙으로 바꾸기">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.6 &nbsp; 가상 실습실의 접근 정책표</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.6  ·  실습 준비</span><em></em></div>
+    <h2>한 칸을 한 줄의 규칙으로 바꾸기</h2>
+    <p class="lead">정책표에 있던 허용 작업을 사용자, 자원, 작업의 순서로 적습니다. 세 값을 순서대로 묶은 것을 Rust에서는 튜플(tuple)이라고 합니다.</p>
+    <div class="scroll"><table class=""><colgroup><col style="width:11%"><col style="width:15%"><col style="width:12%"><col style="width:15%"><col style="width:47%"></colgroup><thead><tr><th scope="col">규칙</th><th scope="col">사용자</th><th scope="col">자원</th><th scope="col">작업</th><th scope="col">이 규칙이 필요한 이유</th></tr></thead><tbody><tr><th scope="row">01</th><td>S01</td><td>D02</td><td><code>read</code></td><td>S01의 수강 자료 열람</td></tr><tr><th scope="row">02</th><td>S02</td><td>D02</td><td><code>read</code></td><td>S02의 수강 자료 열람</td></tr><tr><th scope="row">03</th><td>S02</td><td>D03</td><td><code>read</code></td><td>본인이 제출한 원본 확인</td></tr><tr><th scope="row">04</th><td>T01</td><td>D02</td><td><code>read</code></td><td>조교의 강의안 확인</td></tr><tr><th scope="row">05</th><td>T01</td><td>D03</td><td><code>read</code></td><td>조교의 답안 검토</td></tr><tr><th scope="row">06</th><td>T01</td><td>F01</td><td><code>read</code></td><td>작성 중인 의견 다시 열기</td></tr><tr><th scope="row">07</th><td>T01</td><td>F01</td><td><code>write</code></td><td>수정한 의견 저장</td></tr></tbody></table></div>
+<p>06과 07은 같은 사용자와 자원을 가리키지만 작업이 다릅니다. 이렇게 한 줄에 한 작업을 쓰면 어떤 권한을 추가하거나 뺐는지 확인하기 쉽습니다.</p>
+<div class="toccap"><h3>Windows 11과 VS Code에서 시작하기</h3><div class="screen"><a href="#zip" class="zip btn" download="Week02_Rust_VSCode.zip"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-down"/></svg><span>실습 ZIP 받기</span></a></div></div>
+<ol class="steps"><li><b>실습 폴더를 엽니다.</b><div><code>Week02_Rust_VSCode.zip</code>을 모두 추출합니다. VS Code에서 <b>파일 → 폴더 열기</b>를 눌러 <code>Cargo.toml</code>이 바로 보이는 <code>week02_security</code> 폴더를 엽니다.</div></li><li><b>Rust 도구와 현재 위치를 확인합니다.</b><div><b>터미널 → 새 터미널</b>에서 PowerShell을 열고 다음 명령을 한 줄씩 실행합니다. 1주차에 설치한 <code>rust-analyzer</code> 확장도 확인합니다.</div></li></ol>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>PowerShell</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">rustup show active-toolchain
+rustc -Vv
+cargo --version
+Test-Path .\Cargo.toml</pre></div>
+<p>활성 도구 이름에 <code>stable</code>과 <code>windows-msvc</code>가 있는지, 컴파일러와 Cargo의 버전이 표시되는지, 마지막 결과가 <code>True</code>인지 확인합니다.</p>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>소스 파일을 여는 위치</b><div>탐색기에서 <code>src → bin</code>을 펼치면 <code>lab1.rs</code>, <code>lab2.rs</code>, <code>lab3.rs</code>가 있습니다. 수정한 뒤에는 <kbd>Ctrl</kbd> + <kbd>S</kbd>로 저장합니다. 세 실습 모두 폴더를 바꾸지 않고 실행합니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>09 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper lab compact" id="s7" data-ch="7" data-p="10" aria-label="읽기를 허용하면 쓰기도 될까요?">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.7 &nbsp; Rust 정책 검사기</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.7  ·  Rust 실습 01 / 03</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 65분</small></div>
+    <h2>읽기를 허용하면 쓰기도 될까요?</h2>
+    <p class="lead">학생 S01과 강의안 D02를 고정한 뒤 작업만 바꿉니다. 두 번의 요청에 각각 어떤 문구를 출력할지 예상해 보세요.</p>
+    <section class="codebox" data-file="1"><div class="codebar"><span>src/bin/<b>lab1.rs</b> <i>1–15행</i></span><button type="button" class="copy" data-filecopy="1"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>파일 전체 복사</button></div><div class="screen tiphow"><span>?</span> 표시된 줄에 마우스를 올리거나 터치하세요. 클릭하면 고정되고 Esc를 누르면 닫힙니다.</div><div class="codebody" aria-label="lab1.rs 코드 1행부터 15행까지"><div class="line help" tabindex="0" role="button" data-tip="1-1" aria-label="1행 fn main() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">1</span><code><span class="kw">fn</span> <span class="fn">main</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="1-2" aria-label="2행 let student = &quot;S01&quot;; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">2</span><code>    <span class="kw">let</span> student <span class="op">=</span> <span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>;</code></div><div class="line help" tabindex="0" role="button" data-tip="1-3" aria-label="3행 let resource = &quot;D02&quot;; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">3</span><code>    <span class="kw">let</span> resource <span class="op">=</span> <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>;</code></div><div class="line help" tabindex="0" role="button" data-tip="1-4" aria-label="4행 let allowed_action = &quot;read&quot;; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">4</span><code>    <span class="kw">let</span> allowed_action <span class="op">=</span> <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>;</code></div><div class="line"><span aria-hidden="true" class="ln">5</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="1-6" aria-label="6행 for action in [&quot;read&quot;, &quot;write&quot;] { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">6</span><code>    <span class="kw">for</span> action <span class="kw">in</span> [<span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>] {</code></div><div class="line help" tabindex="0" role="button" data-tip="1-7" aria-label="7행 let result = if action == allowed_action { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">7</span><code>        <span class="kw">let</span> result <span class="op">=</span> <span class="kw">if</span> action <span class="op">=</span><span class="op">=</span> allowed_action {</code></div><div class="line help" tabindex="0" role="button" data-tip="1-8" aria-label="8행 &quot;허용&quot; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">8</span><code>            <span class="str">&quot;</span><span class="str">허용</span><span class="str">&quot;</span></code></div><div class="line help" tabindex="0" role="button" data-tip="1-9" aria-label="9행 } else { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">9</span><code>        } <span class="kw">else</span> {</code></div><div class="line help" tabindex="0" role="button" data-tip="1-10" aria-label="10행 &quot;거부&quot; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">10</span><code>            <span class="str">&quot;</span><span class="str">거부</span><span class="str">&quot;</span></code></div><div class="line help" tabindex="0" role="button" data-tip="1-11" aria-label="11행 }; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">11</span><code>        };</code></div><div class="line"><span aria-hidden="true" class="ln">12</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="1-13" aria-label="13행 println!(&quot;{student} {resource} {action} → {result}&quot;); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">13</span><code>        <span class="fn">println!</span>(<span class="str">&quot;</span><span class="str">{student} {resource} {action} → {result}</span><span class="str">&quot;</span>);</code></div><div class="line"><span aria-hidden="true" class="ln">14</span><code>    }</code></div><div class="line"><span aria-hidden="true" class="ln">15</span><code>}</code></div></div></section>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>PowerShell</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">cargo run --bin lab1</pre></div>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>실행 결과</b></div><pre class="raw">S01 D02 read → 허용
+S01 D02 write → 거부</pre></div>
+<h3>두 번의 반복을 손으로 따라가기</h3>
+<div class="scroll"><table class=""><colgroup><col style="width:14%"><col style="width:18%"><col style="width:30%"><col style="width:23%"><col style="width:15%"></colgroup><thead><tr><th scope="col">순서</th><th scope="col">action</th><th scope="col">allowed_action</th><th scope="col">비교 결과</th><th scope="col">출력</th></tr></thead><tbody><tr><th scope="row">1회</th><td>read</td><td>read</td><td>같음 · true</td><td>허용</td></tr><tr><th scope="row">2회</th><td>write</td><td>read</td><td>다름 · false</td><td>거부</td></tr></tbody></table></div>
+<div class="orows"><div><b>2~6행</b><span><code>let</code>으로 값에 이름을 붙입니다. <code>for</code>는 배열의 값을 차례로 꺼냅니다. 첫 번째 action은 read, 두 번째는 write입니다.</span></div><div><b>7~13행</b><span><code>==</code>가 두 값을 비교합니다. 조건이 참이면 “허용”, 거짓이면 “거부”라는 값이 <code>result</code>에 담깁니다. 마지막으로 요청과 결론을 출력합니다.</span></div></div>
+<details class="solve"><summary>2행에서 S01을 T01로 바꾸면 판정 기준까지 바뀔까요?</summary><div class="ans">이 코드에서 사용자와 자원은 출력에만 쓰입니다. 7행은 작업 하나만 비교합니다. 여러 사용자를 구분하려면 세 값을 함께 검사해야 합니다. 변경했다면 S01로 되돌립니다.</div></details>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>10 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper lab compact labtwo" id="lab2" data-ch="7" data-p="11" aria-label="정책표에서 세 값이 같은 행 찾기">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.7 &nbsp; Rust 정책 검사기</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.7  ·  Rust 실습 02 / 03</span><em></em></div>
+    <h2>정책표에서 세 값이 같은 행 찾기</h2>
+    <p class="lead">이번에는 허용 규칙 7개와 요청 5건을 분리합니다. 요청에 적힌 세 값이 모두 같은 규칙이 있어야만 허용합니다.</p>
+    <section class="codebox" data-file="2"><div class="codebar"><span>src/bin/<b>lab2.rs</b> <i>1–26행</i></span><button type="button" class="copy" data-filecopy="2"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>파일 전체 복사</button></div><div class="screen tiphow"><span>?</span> 표시된 줄에 마우스를 올리거나 터치하세요. 클릭하면 고정되고 Esc를 누르면 닫힙니다.</div><div class="codebody" aria-label="lab2.rs 코드 1행부터 26행까지"><div class="line help" tabindex="0" role="button" data-tip="2-1" aria-label="1행 fn main() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">1</span><code><span class="kw">fn</span> <span class="fn">main</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="2-2" aria-label="2행 let rules = [ 설명" aria-expanded="false"><span aria-hidden="true" class="ln">2</span><code>    <span class="kw">let</span> rules <span class="op">=</span> [</code></div><div class="line help" tabindex="0" role="button" data-tip="2-3" aria-label="3행 (&quot;S01&quot;, &quot;D02&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">3</span><code>        (<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-4" aria-label="4행 (&quot;S02&quot;, &quot;D02&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">4</span><code>        (<span class="str">&quot;</span><span class="str">S02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-5" aria-label="5행 (&quot;S02&quot;, &quot;D03&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">5</span><code>        (<span class="str">&quot;</span><span class="str">S02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-6" aria-label="6행 (&quot;T01&quot;, &quot;D02&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">6</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-7" aria-label="7행 (&quot;T01&quot;, &quot;D03&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">7</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-8" aria-label="8행 (&quot;T01&quot;, &quot;F01&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">8</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">F01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-9" aria-label="9행 (&quot;T01&quot;, &quot;F01&quot;, &quot;write&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">9</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">F01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>),</code></div><div class="line"><span aria-hidden="true" class="ln">10</span><code>    ];</code></div><div class="line"><span aria-hidden="true" class="ln">11</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="2-12" aria-label="12행 let requests = [ 설명" aria-expanded="false"><span aria-hidden="true" class="ln">12</span><code>    <span class="kw">let</span> requests <span class="op">=</span> [</code></div><div class="line help" tabindex="0" role="button" data-tip="2-13" aria-label="13행 (&quot;S01&quot;, &quot;D02&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">13</span><code>        (<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-14" aria-label="14행 (&quot;S01&quot;, &quot;D02&quot;, &quot;write&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">14</span><code>        (<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-15" aria-label="15행 (&quot;T01&quot;, &quot;D03&quot;, &quot;write&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">15</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-16" aria-label="16행 (&quot;T01&quot;, &quot;F01&quot;, &quot;write&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">16</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">F01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="2-17" aria-label="17행 (&quot;S01&quot;, &quot;D99&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">17</span><code>        (<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D99</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line"><span aria-hidden="true" class="ln">18</span><code>    ];</code></div><div class="line"><span aria-hidden="true" class="ln">19</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="2-20" aria-label="20행 for request in requests { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">20</span><code>    <span class="kw">for</span> request <span class="kw">in</span> requests {</code></div><div class="line help" tabindex="0" role="button" data-tip="2-21" aria-label="21행 let (user, resource, action) = request; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">21</span><code>        <span class="kw">let</span> (user, resource, action) <span class="op">=</span> request;</code></div><div class="line help" tabindex="0" role="button" data-tip="2-22" aria-label="22행 let allowed = rules.contains(&amp;request); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">22</span><code>        <span class="kw">let</span> allowed <span class="op">=</span> rules.<span class="fn">contains</span>(<span class="op">&amp;</span>request);</code></div><div class="line help" tabindex="0" role="button" data-tip="2-23" aria-label="23행 let result = if allowed { &quot;허용&quot; } else { &quot;거부&quot; }; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">23</span><code>        <span class="kw">let</span> result <span class="op">=</span> <span class="kw">if</span> allowed { <span class="str">&quot;</span><span class="str">허용</span><span class="str">&quot;</span> } <span class="kw">else</span> { <span class="str">&quot;</span><span class="str">거부</span><span class="str">&quot;</span> };</code></div><div class="line help" tabindex="0" role="button" data-tip="2-24" aria-label="24행 println!(&quot;{user} {resource} {action} → {result}&quot;); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">24</span><code>        <span class="fn">println!</span>(<span class="str">&quot;</span><span class="str">{user} {resource} {action} → {result}</span><span class="str">&quot;</span>);</code></div><div class="line"><span aria-hidden="true" class="ln">25</span><code>    }</code></div><div class="line"><span aria-hidden="true" class="ln">26</span><code>}</code></div></div></section>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>PowerShell</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">cargo run --bin lab2</pre></div>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>실행 결과</b></div><pre class="raw">S01 D02 read → 허용
+S01 D02 write → 거부
+T01 D03 write → 거부
+T01 F01 write → 허용
+S01 D99 read → 거부</pre></div>
+<div class="orows"><div><b>2~18행</b><span><code>rules</code>에는 허용한 조합만, <code>requests</code>에는 검사할 요청을 담았습니다. 요청 목록에 추가해도 권한은 늘지 않습니다.</span></div><div><b>20~24행</b><span><code>contains(&amp;request)</code>가 요청 묶음 전체를 비교합니다. 동일한 행이 없으면 <code>false</code>가 되어 거부합니다. 여기서는 거부 이유를 따로 구분하지 않습니다.</span></div></div>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>11 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper lab compact labthree" id="lab3" data-ch="7" data-p="12" aria-label="미등록 자원과 권한 부족을 구분하기">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.7 &nbsp; Rust 정책 검사기</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.7  ·  Rust 실습 03 / 03</span><em></em></div>
+    <h2>미등록 자원과 권한 부족을 구분하기</h2>
+    <p class="lead">decide 함수가 등록 목록과 허용 규칙을 순서대로 확인합니다. main은 명령줄로 받은 값을 전달하고 판정 결과를 화면에 표시합니다.</p>
+    <section class="codebox" data-file="3"><div class="codebar"><span>src/bin/<b>lab3.rs</b> <i>1–35행</i></span><button type="button" class="copy" data-filecopy="3"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>파일 전체 복사</button></div><div class="screen tiphow"><span>?</span> 표시된 줄에 마우스를 올리거나 터치하세요. 클릭하면 고정되고 Esc를 누르면 닫힙니다.</div><div class="codebody" aria-label="lab3.rs 코드 1행부터 35행까지"><div class="line help" tabindex="0" role="button" data-tip="3-1" aria-label="1행 fn decide(user: &amp;str, resource: &amp;str, action: &amp;str) -&gt; Result&lt;(), &amp;&#x27;static str&gt; { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">1</span><code><span class="kw">fn</span> <span class="fn">decide</span>(user: <span class="kw">&amp;</span><span class="kw">str</span>, resource: <span class="kw">&amp;</span><span class="kw">str</span>, action: <span class="kw">&amp;</span><span class="kw">str</span>) -&gt; <span class="fn">Result</span><span class="op">&lt;</span>(), <span class="op">&amp;</span><span class="op">&#x27;</span><span class="fn">static</span> <span class="kw">str</span><span class="op">&gt;</span> {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-2" aria-label="2행 let resources = [&quot;D02&quot;, &quot;D03&quot;, &quot;F01&quot;]; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">2</span><code>    <span class="kw">let</span> resources <span class="op">=</span> [<span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">F01</span><span class="str">&quot;</span>];</code></div><div class="line help" tabindex="0" role="button" data-tip="3-3" aria-label="3행 if !resources.contains(&amp;resource) { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">3</span><code>    <span class="kw">if</span> <span class="op">!</span>resources.<span class="fn">contains</span>(<span class="op">&amp;</span>resource) {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-4" aria-label="4행 return Err(&quot;미등록 자원&quot;); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">4</span><code>        <span class="kw">return</span> <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">미등록 자원</span><span class="str">&quot;</span>);</code></div><div class="line"><span aria-hidden="true" class="ln">5</span><code>    }</code></div><div class="line"><span aria-hidden="true" class="ln">6</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-7" aria-label="7행 let rules = [ 설명" aria-expanded="false"><span aria-hidden="true" class="ln">7</span><code>    <span class="kw">let</span> rules <span class="op">=</span> [</code></div><div class="line help" tabindex="0" role="button" data-tip="3-8" aria-label="8행 (&quot;S01&quot;, &quot;D02&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">8</span><code>        (<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="3-9" aria-label="9행 (&quot;S02&quot;, &quot;D02&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">9</span><code>        (<span class="str">&quot;</span><span class="str">S02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="3-10" aria-label="10행 (&quot;S02&quot;, &quot;D03&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">10</span><code>        (<span class="str">&quot;</span><span class="str">S02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="3-11" aria-label="11행 (&quot;T01&quot;, &quot;D02&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">11</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="3-12" aria-label="12행 (&quot;T01&quot;, &quot;D03&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">12</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="3-13" aria-label="13행 (&quot;T01&quot;, &quot;F01&quot;, &quot;read&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">13</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">F01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="3-14" aria-label="14행 (&quot;T01&quot;, &quot;F01&quot;, &quot;write&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">14</span><code>        (<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">F01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>),</code></div><div class="line"><span aria-hidden="true" class="ln">15</span><code>    ];</code></div><div class="line"><span aria-hidden="true" class="ln">16</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-17" aria-label="17행 if rules.contains(&amp;(user, resource, action)) { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">17</span><code>    <span class="kw">if</span> rules.<span class="fn">contains</span>(<span class="op">&amp;</span>(user, resource, action)) {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-18" aria-label="18행 Ok(()) 설명" aria-expanded="false"><span aria-hidden="true" class="ln">18</span><code>        <span class="fn">Ok</span>(())</code></div><div class="line help" tabindex="0" role="button" data-tip="3-19" aria-label="19행 } else { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">19</span><code>    } <span class="kw">else</span> {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-20" aria-label="20행 Err(&quot;허용 규칙 없음&quot;) 설명" aria-expanded="false"><span aria-hidden="true" class="ln">20</span><code>        <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">허용 규칙 없음</span><span class="str">&quot;</span>)</code></div><div class="line help" tabindex="0" role="button" data-tip="3-21" aria-label="21행 } 설명" aria-expanded="false"><span aria-hidden="true" class="ln">21</span><code>    }</code></div><div class="line"><span aria-hidden="true" class="ln">22</span><code>}</code></div><div class="line"><span aria-hidden="true" class="ln">23</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-24" aria-label="24행 fn main() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">24</span><code><span class="kw">fn</span> <span class="fn">main</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-25" aria-label="25행 let args: Vec&lt;String&gt; = std::env::args().collect(); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">25</span><code>    <span class="kw">let</span> <span class="fn">args</span>: <span class="fn">Vec</span><span class="op">&lt;</span><span class="fn">String</span><span class="op">&gt;</span> <span class="op">=</span> std::env::<span class="fn">args</span>().<span class="fn">collect</span>();</code></div><div class="line help" tabindex="0" role="button" data-tip="3-26" aria-label="26행 if args.len() != 4 { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">26</span><code>    <span class="kw">if</span> <span class="fn">args</span>.<span class="fn">len</span>() <span class="op">!</span><span class="op">=</span> <span class="op">4</span> {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-27" aria-label="27행 println!(&quot;거부 | 사용자 자원 작업을 순서대로 입력하세요.&quot;); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">27</span><code>        <span class="fn">println!</span>(<span class="str">&quot;</span><span class="str">거부 | 사용자 자원 작업을 순서대로 입력하세요.</span><span class="str">&quot;</span>);</code></div><div class="line help" tabindex="0" role="button" data-tip="3-28" aria-label="28행 return; 설명" aria-expanded="false"><span aria-hidden="true" class="ln">28</span><code>        <span class="kw">return</span>;</code></div><div class="line"><span aria-hidden="true" class="ln">29</span><code>    }</code></div><div class="line"><span aria-hidden="true" class="ln">30</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-31" aria-label="31행 match decide(&amp;args[1], &amp;args[2], &amp;args[3]) { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">31</span><code>    <span class="kw">match</span> <span class="fn">decide</span>(<span class="op">&amp;</span><span class="fn">args</span>[<span class="op">1</span>], <span class="op">&amp;</span><span class="fn">args</span>[<span class="op">2</span>], <span class="op">&amp;</span><span class="fn">args</span>[<span class="op">3</span>]) {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-32" aria-label="32행 Ok(()) =&gt; println!(&quot;허용 | 규칙 일치&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">32</span><code>        <span class="fn">Ok</span>(()) <span class="op">=</span><span class="op">&gt;</span> <span class="fn">println!</span>(<span class="str">&quot;</span><span class="str">허용 | 규칙 일치</span><span class="str">&quot;</span>),</code></div><div class="line help" tabindex="0" role="button" data-tip="3-33" aria-label="33행 Err(reason) =&gt; println!(&quot;거부 | {reason}&quot;), 설명" aria-expanded="false"><span aria-hidden="true" class="ln">33</span><code>        <span class="fn">Err</span>(reason) <span class="op">=</span><span class="op">&gt;</span> <span class="fn">println!</span>(<span class="str">&quot;</span><span class="str">거부 | {reason}</span><span class="str">&quot;</span>),</code></div><div class="line"><span aria-hidden="true" class="ln">34</span><code>    }</code></div><div class="line"><span aria-hidden="true" class="ln">35</span><code>}</code></div></div></section>
+<p class="caption">한 파일의 앞부분입니다. <a href="#tests">37~74행의 자동 테스트 보기</a><span class="screen"> · ‘파일 전체 복사’에는 테스트도 포함됩니다.</span></p>
+<div class="orows"><div><b>1~5행</b><span><code>&amp;str</code>은 빌려 읽는 문자열입니다. <code>!</code>는 참과 거짓을 뒤집습니다. 등록 목록에 자원이 없으면 <code>return</code>으로 즉시 거부합니다.</span></div><div><b>7~22행</b><span><code>Result</code>는 성공 또는 오류를 담습니다. <code>Ok(())</code>는 추가 정보 없이 허용했다는 뜻입니다. 규칙이 없으면 <code>Err</code>로 거부 이유를 반환합니다.</span></div><div><b>24~34행</b><span>명령줄의 값들을 모아 개수를 확인한 뒤 <code>decide</code>를 호출합니다. <code>match</code>는 허용과 거부에 맞는 출력 문장을 선택합니다.</span></div></div>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>12 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact" id="arguments" data-ch="7" data-p="13" aria-label="명령 한 줄이 판정 함수에 도착하기까지">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.7 &nbsp; Rust 정책 검사기</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.7  ·  실습 03의 명령줄</span><em></em></div>
+    <h2>명령 한 줄이 판정 함수에 도착하기까지</h2>
+    <p class="lead">VS Code 터미널에서 사용자, 자원, 작업을 명령 끝에 함께 입력합니다. 이번에는 실행하기 전에 세 값을 정하므로 프로그램이 추가 입력을 기다리지 않습니다.</p>
+    <div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>PowerShell</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">cargo run --bin lab3 -- S01 D02 read</pre></div>
+<div class="cmdsplit"><div><b>cargo run --bin lab3</b><small>Cargo가 실행할 프로그램 선택</small></div><i>--</i><div><b>S01 &nbsp; D02 &nbsp; read</b><small>프로그램으로 전달할 세 값</small></div></div>
+<p><code>--bin lab3</code>은 세 번째 실행 대상을 고릅니다. 따로 떨어진 <code>--</code> 뒤의 값은 프로그램에 전달됩니다. 첫 번째 값이 저장되는 위치를 0번이라고 부릅니다.</p>
+<div class="scroll"><table class=""><colgroup><col style="width:23%"><col style="width:29%"><col style="width:48%"></colgroup><thead><tr><th scope="col">목록 위치</th><th scope="col">예시 값</th><th scope="col">역할</th></tr></thead><tbody><tr><th scope="row"><code>args[0]</code></th><td>실행 파일 이름 또는 경로</td><td>보통 프로그램 자체를 가리킵니다. 판정에는 쓰지 않습니다.</td></tr><tr><th scope="row"><code>args[1]</code></th><td>S01</td><td>요청자의 가상 사용자 ID입니다.</td></tr><tr><th scope="row"><code>args[2]</code></th><td>D02</td><td>강의안을 가리키는 자원 ID입니다.</td></tr><tr><th scope="row"><code>args[3]</code></th><td>read</td><td>정책표에서 찾을 작업입니다.</td></tr></tbody></table></div>
+<p>25행의 <code>Vec&lt;String&gt;</code>은 문자열들을 순서대로 저장하는 목록입니다. 이 예에서는 프로그램 정보 한 개와 우리가 입력한 세 값이 들어 있어 <code>args.len()</code>은 4입니다.</p>
+<h3>작업 이름이 빠진 경우 확인하기</h3>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>PowerShell</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">cargo run --bin lab3 -- S01 D02</pre></div>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>실행 결과</b></div><pre class="raw">거부 | 사용자 자원 작업을 순서대로 입력하세요.</pre></div>
+<details class="solve"><summary>이 요청은 등록 목록과 정책표 중 어디까지 검사했나요?</summary><div class="ans">두 표 모두 검사하지 않았습니다. 26행에서 목록 길이가 4가 아닌 것을 확인하고 28행에서 종료합니다. 따라서 없는 네 번째 값을 꺼내지 않고, 31행의 판정 함수도 호출하지 않습니다.</div></details>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>문자열을 적는 규칙</b><div>사용자와 자원은 영문 대문자와 숫자로, 작업은 소문자로 입력하세요. <code>read</code>와 <code>READ</code>를 서로 다른 값으로 비교합니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>13 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact" id="s8" data-ch="8" data-p="14" aria-label="판정 결과 확인">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.8 &nbsp; 판정 결과 확인</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.8  ·  결과 비교</span><em></em><small><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-clock"/></svg>이 단원 30분</small></div>
+    <h2>판정 결과 확인</h2>
+    <p class="lead">사용자는 S01로 고정합니다. 첫 요청을 기준으로 작업 하나만 바꾸고, 그다음에는 자원 하나만 바꿉니다. 같은 거부라도 어느 검사에서 멈췄는지 살펴보세요.</p>
+    <h3>세 명령을 한 줄씩 실행하세요</h3>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>PowerShell</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">cargo run --bin lab3 -- S01 D02 read
+cargo run --bin lab3 -- S01 D02 write
+cargo run --bin lab3 -- S01 D99 read</pre></div>
+<div class="scroll"><table class=""><colgroup><col style="width:25%"><col style="width:17%"><col style="width:25%"><col style="width:33%"></colgroup><thead><tr><th scope="col">전달한 값</th><th scope="col">등록 확인</th><th scope="col">허용 규칙 확인</th><th scope="col">실제 출력</th></tr></thead><tbody><tr><th scope="row">S01 D02 read</th><td>등록됨</td><td>8행과 일치</td><td><b class="yes">허용 | 규칙 일치</b></td></tr><tr><th scope="row">S01 D02 write</th><td>등록됨</td><td>일치하는 행 없음</td><td><b class="no">거부 | 허용 규칙 없음</b></td></tr><tr><th scope="row">S01 D99 read</th><td>미등록</td><td>검사하지 않음</td><td><b class="no">거부 | 미등록 자원</b></td></tr></tbody></table></div>
+<section class="widget screen" id="sim"><div class="widgetcap">요청을 바꿔 가며 검사하기<small>브라우저 모의 판정</small></div>
+<div class="rowinputs"><label>사용자<select id="simU"><option value="S01" selected>S01 · 학생</option><option value="S02">S02 · 제출자</option><option value="T01">T01 · 담당 조교</option><option value="U99">U99 · 미등록</option></select></label><label>자원<select id="simR"><option value="D02" selected>D02 · 강의안</option><option value="D03">D03 · 제출본</option><option value="F01">F01 · 의견 초안</option><option value="D99">D99 · 미등록</option></select></label><label>작업<select id="simA"><option value="read" selected>read · 읽기</option><option value="write">write · 쓰기</option><option value="delete">delete · 미정의</option></select></label></div>
+<div class="samples"><button data-eg="S01 D02 read">읽기 허용</button><button data-eg="S01 D02 write">쓰기 거부</button><button data-eg="S01 D99 read">미등록 자원</button><button data-eg="T01 F01 write">조교 의견 쓰기</button></div>
+<div id="simtrace" aria-live="polite"></div><div class="verdict" id="simRes" aria-live="polite"></div>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>선택한 조건으로 VS Code에서 실행</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">cargo run --bin lab3 -- S01 D02 read</pre></div>
+<small>같은 규칙을 브라우저에서 재현합니다. 명령을 복사해 VS Code의 터미널에 붙여 넣고 실제 Rust 프로그램의 출력과 대조하세요.</small></section>
+<h3>코드에서 멈춘 위치를 찾는 방법</h3>
+<div class="orows"><div><b>읽기 허용</b><span>3행에서 미등록 조건이 거짓입니다. 17행에서 8행의 규칙과 일치하는 것을 확인한 뒤 18행에서 성공을 반환합니다.</span></div><div><b>쓰기 거부</b><span>D02는 등록된 자원입니다. 17행에서 세 값이 같은 행을 찾지 못해 20행에서 거부합니다.</span></div><div><b>미등록 자원</b><span>D99는 등록 목록에 없습니다. 3행의 조건이 참이어서 4행에서 바로 반환합니다. 17행에 도달하지 않습니다.</span></div></div>
+<div class="quiz" data-good="1"><b>첫 명령에서 사용자만 바꿔 U99 D02 read를 요청하면 어떤 결과가 나올까요?</b><div class="options"><button type="button" data-ans="0">규칙 일치</button><button type="button" data-ans="1">허용 규칙 없음</button><button type="button" data-ans="2">미등록 자원</button></div><div class="feed" aria-live="polite" data-why="D02는 등록되어 있습니다. 해당 사용자에 대한 허용 행이 없으므로 두 번째 단계에서 거부합니다."></div><div class="printonly key"><b>허용 규칙 없음</b> · D02는 등록되어 있습니다. 해당 사용자에 대한 허용 행이 없으므로 두 번째 단계에서 거부합니다.</div></div>
+<details class="solve"><summary>규칙표를 바꾸지 않고 쓰기가 허용되는 요청도 확인할 수 있을까요?</summary><div class="ans"><code>cargo run --bin lab3 -- T01 F01 write</code>를 실행합니다. 14행에 세 값이 모두 있어 “허용 | 규칙 일치”가 나옵니다. 쓰기 권한을 필요한 대상에만 부여했다는 점을 확인할 수 있습니다.</div></details>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>기본 거부가 필요한 이유</b><div>내일 새로운 작업 이름이 추가되어도 허용 규칙을 정하기 전까지는 통과하지 않습니다. 실습의 delete도 문자열 비교에만 사용되며 파일은 삭제되지 않습니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>14 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper lab compact tests" id="tests" data-ch="8" data-p="15" aria-label="예상한 거부도 통과하는 테스트">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.8 &nbsp; 판정 결과 확인</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.8  ·  실습 03의 자동 테스트</span><em></em></div>
+    <h2>예상한 거부도 통과하는 테스트</h2>
+    <p class="lead">실습 3의 같은 파일 아래쪽입니다. assert_eq!의 왼쪽에는 함수가 반환한 값, 오른쪽에는 정책표를 읽고 기대한 값을 적었습니다. 둘이 같으면 테스트가 통과합니다.</p>
+    <section class="codebox" data-file="3"><div class="codebar"><span>src/bin/<b>lab3.rs</b> <i>37–74행</i></span><button type="button" class="copy" data-filecopy="3"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>파일 전체 복사</button></div><div class="screen tiphow"><span>?</span> 표시된 줄에 마우스를 올리거나 터치하세요. 클릭하면 고정되고 Esc를 누르면 닫힙니다.</div><div class="codebody" aria-label="lab3.rs 코드 37행부터 74행까지"><div class="line help" tabindex="0" role="button" data-tip="3-37" aria-label="37행 #[test] 설명" aria-expanded="false"><span aria-hidden="true" class="ln">37</span><code><span class="at">#[</span><span class="fn">test</span><span class="at">]</span></code></div><div class="line help" tabindex="0" role="button" data-tip="3-38" aria-label="38행 fn student_can_read_notes() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">38</span><code><span class="kw">fn</span> <span class="fn">student_can_read_notes</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-39" aria-label="39행 assert_eq!(decide(&quot;S01&quot;, &quot;D02&quot;, &quot;read&quot;), Ok(())); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">39</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>), <span class="fn">Ok</span>(()));</code></div><div class="line"><span aria-hidden="true" class="ln">40</span><code>}</code></div><div class="line"><span aria-hidden="true" class="ln">41</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-42" aria-label="42행 #[test] 설명" aria-expanded="false"><span aria-hidden="true" class="ln">42</span><code><span class="at">#[</span><span class="fn">test</span><span class="at">]</span></code></div><div class="line help" tabindex="0" role="button" data-tip="3-43" aria-label="43행 fn student_cannot_write_notes() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">43</span><code><span class="kw">fn</span> <span class="fn">student_cannot_write_notes</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-44" aria-label="44행 assert_eq!(decide(&quot;S01&quot;, &quot;D02&quot;, &quot;write&quot;), Err(&quot;허용 규칙 없음&quot;)); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">44</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>), <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">허용 규칙 없음</span><span class="str">&quot;</span>));</code></div><div class="line"><span aria-hidden="true" class="ln">45</span><code>}</code></div><div class="line"><span aria-hidden="true" class="ln">46</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-47" aria-label="47행 #[test] 설명" aria-expanded="false"><span aria-hidden="true" class="ln">47</span><code><span class="at">#[</span><span class="fn">test</span><span class="at">]</span></code></div><div class="line help" tabindex="0" role="button" data-tip="3-48" aria-label="48행 fn unknown_resource_is_rejected() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">48</span><code><span class="kw">fn</span> <span class="fn">unknown_resource_is_rejected</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-49" aria-label="49행 assert_eq!(decide(&quot;S01&quot;, &quot;D99&quot;, &quot;read&quot;), Err(&quot;미등록 자원&quot;)); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">49</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D99</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>), <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">미등록 자원</span><span class="str">&quot;</span>));</code></div><div class="line"><span aria-hidden="true" class="ln">50</span><code>}</code></div><div class="line"><span aria-hidden="true" class="ln">51</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-52" aria-label="52행 #[test] 설명" aria-expanded="false"><span aria-hidden="true" class="ln">52</span><code><span class="at">#[</span><span class="fn">test</span><span class="at">]</span></code></div><div class="line help" tabindex="0" role="button" data-tip="3-53" aria-label="53행 fn only_owner_or_tutor_reads_submission() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">53</span><code><span class="kw">fn</span> <span class="fn">only_owner_or_tutor_reads_submission</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-54" aria-label="54행 assert_eq!(decide(&quot;S01&quot;, &quot;D03&quot;, &quot;read&quot;), Err(&quot;허용 규칙 없음&quot;)); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">54</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>), <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">허용 규칙 없음</span><span class="str">&quot;</span>));</code></div><div class="line help" tabindex="0" role="button" data-tip="3-55" aria-label="55행 assert_eq!(decide(&quot;S02&quot;, &quot;D03&quot;, &quot;read&quot;), Ok(())); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">55</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">S02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>), <span class="fn">Ok</span>(()));</code></div><div class="line help" tabindex="0" role="button" data-tip="3-56" aria-label="56행 assert_eq!(decide(&quot;T01&quot;, &quot;D03&quot;, &quot;read&quot;), Ok(())); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">56</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>), <span class="fn">Ok</span>(()));</code></div><div class="line"><span aria-hidden="true" class="ln">57</span><code>}</code></div><div class="line"><span aria-hidden="true" class="ln">58</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-59" aria-label="59행 #[test] 설명" aria-expanded="false"><span aria-hidden="true" class="ln">59</span><code><span class="at">#[</span><span class="fn">test</span><span class="at">]</span></code></div><div class="line help" tabindex="0" role="button" data-tip="3-60" aria-label="60행 fn tutor_writes_feedback_only() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">60</span><code><span class="kw">fn</span> <span class="fn">tutor_writes_feedback_only</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-61" aria-label="61행 assert_eq!(decide(&quot;T01&quot;, &quot;F01&quot;, &quot;write&quot;), Ok(())); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">61</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">F01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>), <span class="fn">Ok</span>(()));</code></div><div class="line help" tabindex="0" role="button" data-tip="3-62" aria-label="62행 assert_eq!(decide(&quot;T01&quot;, &quot;D03&quot;, &quot;write&quot;), Err(&quot;허용 규칙 없음&quot;)); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">62</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D03</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>), <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">허용 규칙 없음</span><span class="str">&quot;</span>));</code></div><div class="line help" tabindex="0" role="button" data-tip="3-63" aria-label="63행 assert_eq!(decide(&quot;T01&quot;, &quot;D02&quot;, &quot;write&quot;), Err(&quot;허용 규칙 없음&quot;)); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">63</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">T01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">write</span><span class="str">&quot;</span>), <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">허용 규칙 없음</span><span class="str">&quot;</span>));</code></div><div class="line"><span aria-hidden="true" class="ln">64</span><code>}</code></div><div class="line"><span aria-hidden="true" class="ln">65</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-66" aria-label="66행 #[test] 설명" aria-expanded="false"><span aria-hidden="true" class="ln">66</span><code><span class="at">#[</span><span class="fn">test</span><span class="at">]</span></code></div><div class="line help" tabindex="0" role="button" data-tip="3-67" aria-label="67행 fn unknown_user_is_rejected() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">67</span><code><span class="kw">fn</span> <span class="fn">unknown_user_is_rejected</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-68" aria-label="68행 assert_eq!(decide(&quot;U99&quot;, &quot;D02&quot;, &quot;read&quot;), Err(&quot;허용 규칙 없음&quot;)); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">68</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">U99</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">read</span><span class="str">&quot;</span>), <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">허용 규칙 없음</span><span class="str">&quot;</span>));</code></div><div class="line"><span aria-hidden="true" class="ln">69</span><code>}</code></div><div class="line"><span aria-hidden="true" class="ln">70</span><code></code></div><div class="line help" tabindex="0" role="button" data-tip="3-71" aria-label="71행 #[test] 설명" aria-expanded="false"><span aria-hidden="true" class="ln">71</span><code><span class="at">#[</span><span class="fn">test</span><span class="at">]</span></code></div><div class="line help" tabindex="0" role="button" data-tip="3-72" aria-label="72행 fn unknown_action_is_rejected() { 설명" aria-expanded="false"><span aria-hidden="true" class="ln">72</span><code><span class="kw">fn</span> <span class="fn">unknown_action_is_rejected</span>() {</code></div><div class="line help" tabindex="0" role="button" data-tip="3-73" aria-label="73행 assert_eq!(decide(&quot;S01&quot;, &quot;D02&quot;, &quot;delete&quot;), Err(&quot;허용 규칙 없음&quot;)); 설명" aria-expanded="false"><span aria-hidden="true" class="ln">73</span><code>    <span class="fn">assert_eq!</span>(<span class="fn">decide</span>(<span class="str">&quot;</span><span class="str">S01</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">D02</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">delete</span><span class="str">&quot;</span>), <span class="fn">Err</span>(<span class="str">&quot;</span><span class="str">허용 규칙 없음</span><span class="str">&quot;</span>));</code></div><div class="line"><span aria-hidden="true" class="ln">74</span><code>}</code></div></div></section>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>PowerShell</b><button type="button" data-copy class="copy"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-copy"/></svg>복사</button></div><pre class="raw">cargo test --bin lab3</pre></div>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>출력 요약 · 시간 생략</b></div><pre class="raw">test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></div>
+<p class="caption">테스트 함수는 7개이고 <code>assert_eq!</code> 비교는 11번입니다. 한 함수 안에 여러 비교가 있어도 검사 결과는 함수 단위로 보고됩니다. ZIP에 이미 포함된 코드입니다.</p>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>15 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact" id="results" data-ch="8" data-p="16" aria-label="어떤 권한이 잘못 늘어났을까요?">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.8 &nbsp; 판정 결과 확인</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.8  ·  오류 분석과 마무리</span><em></em></div>
+    <h2>어떤 권한이 잘못 늘어났을까요?</h2>
+    <p class="lead">프로그램이 잘못된 요청까지 허용해도 화면에는 정상적으로 결과가 출력될 수 있습니다. 정책표와 실제 결과를 비교하는 테스트가 이런 실수를 어떻게 찾아내는지 확인합니다.</p>
+    <h3>허용 규칙을 한 줄 더 넣은 사본의 결과</h3>
+<p>실습 3의 사본에 S01의 D02 쓰기를 허용하는 규칙을 하나 추가했습니다. 원래 기대값은 그대로 두고 실행하니 일곱 검사 중 하나가 실패했습니다.</p>
+<div class="cmd"><div class="cmhead"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-terminal"/></svg>변경한 사본에서 확인한 출력 중 일부</b></div><pre class="raw">test student_cannot_write_notes ... FAILED
+  left: Ok(())
+ right: Err(&quot;허용 규칙 없음&quot;)
+test result: FAILED. 6 passed; 1 failed</pre></div>
+<div class="orows"><div><b>왼쪽 값</b><span>실제 함수가 <code>Ok(())</code>를 돌려줬습니다. 수강생이 강의안에 쓰는 요청이 통과했습니다.</span></div><div><b>오른쪽 값</b><span>원래 정책은 학생에게 읽기만 허용하므로 <code>Err("허용 규칙 없음")</code>이 기대값입니다.</span></div></div>
+<details class="solve"><summary>테스트와 허용 규칙 중 어느 쪽을 고칠까요?</summary><div class="ans">먼저 2.6의 정책표와 대조합니다. 기대값이 요구사항과 같으므로 잘못 추가한 쓰기 규칙을 뺍니다. 다시 저장하고 <code>cargo test --bin lab3</code>로 7개 통과를 확인합니다. 배포한 원본은 정상 상태입니다.</div></details>
+<h3>모의 정책 검사기의 한계</h3>
+<div class="scroll"><table class=""><colgroup><col style="width:42%"><col style="width:58%"></colgroup><thead><tr><th scope="col">확인할 수 있는 것</th><th scope="col">추가로 확인해야 하는 것</th></tr></thead><tbody><tr><th scope="row">입력한 세 값이 허용 목록과 같은지 판단합니다.</th><td>누구나 T01이라고 입력할 수 있습니다. 실제 서비스는 로그인으로 확인한 신원을 사용해야 합니다.</td></tr><tr><th scope="row">D02, D03, F01이 등록된 값인지 구분합니다.</th><td>파일이 실제로 존재하는지, 그 파일이 맞는지는 따로 확인해야 합니다.</td></tr><tr><th scope="row">허용 또는 거부와 이유를 화면에 출력합니다.</th><td>Windows가 파일에 부여한 권한, 실제 읽기·쓰기 성공 여부, 파일 내용 보존은 검사하지 않습니다.</td></tr></tbody></table></div>
+<p class="caption">수업용 출력에서는 거부 이유를 구분해 검사한 순서를 배웁니다. 실제 서비스의 사용자 안내는 열람할 수 없는 문서의 존재 여부까지 드러내지 않도록 설계할 수 있습니다.</p>
+<aside class="note amber"><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-warn"/></svg>무엇을 증명했나요?</b><div>7개 테스트는 주어진 사례에서 decide의 결과를 확인합니다. 명령줄 인수 처리와 실제 파일 접근은 대상 밖입니다. 이 프로그램에서는 거부 문구를 출력한 뒤에도 정상 종료하므로 종료 코드만 보고 허용 여부를 판단할 수 없습니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>16 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact" id="wrap" data-ch="8" data-p="17" aria-label="요청 한 건을 근거와 함께 설명하기">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.8 &nbsp; 판정 결과 확인</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.8  ·  복습 활동</span><em></em></div>
+    <h2>요청 한 건을 근거와 함께 설명하기</h2>
+    <p class="lead">처음의 조교 사례로 돌아갑니다. 답안을 검토한 조교가 원본과 의견 초안 중 어디에 저장해야 하는지, 두 단계의 검사를 구분해 답해 보세요.</p>
+    <div class="flow "><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-person"/></svg><b>T01 · 조교</b><span>검토자</span></div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-file"/></svg><b>D03 · 제출본</b><span>읽기만 허용</span></div><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg><div class="node"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-file"/></svg><b>F01 · 의견 초안</b><span>읽기와 쓰기 허용</span></div></div>
+<div class="quiz" data-good="0"><b>① T01이 D03 쓰기를 요청했지만 서비스 규칙에서 거부했습니다. 다음에 할 일은 무엇일까요?</b><div class="options"><button type="button" data-ans="0">쓰기 요청 중단</button><button type="button" data-ans="1">관리자로 재실행</button><button type="button" data-ans="2">읽기 핸들로 저장</button></div><div class="feed" aria-live="polite" data-why="서비스에서 허용되지 않은 작업이므로 파일에 쓰기를 요청하지 않습니다."></div><div class="printonly key"><b>쓰기 요청 중단</b> · 서비스에서 허용되지 않은 작업이므로 파일에 쓰기를 요청하지 않습니다.</div></div>
+<div class="quiz" data-good="1"><b>② T01의 F01 쓰기는 허용됐지만 Windows 실행 계정에 쓰기 권한이 없습니다. 어떤 결과일까요?</b><div class="options"><button type="button" data-ans="0">자동으로 저장 성공</button><button type="button" data-ans="1">파일 쓰기 실패</button><button type="button" data-ans="2">권한 자동 추가</button></div><div class="feed" aria-live="polite" data-why="서비스가 허용했더라도 운영체제가 요구한 접근권한을 부여하지 않으면 저장할 수 없습니다."></div><div class="printonly key"><b>파일 쓰기 실패</b> · 서비스가 허용했더라도 운영체제가 요구한 접근권한을 부여하지 않으면 저장할 수 없습니다.</div></div>
+<div class="quiz" data-good="1"><b>③ 서로 다른 프로세스가 같은 숫자의 가상 주소를 사용합니다. 반드시 같은 내용이 보일까요?</b><div class="options"><button type="button" data-ans="0">항상 같다</button><button type="button" data-ans="1">다를 수 있다</button></div><div class="feed" aria-live="polite" data-why="주소 변환에 쓰는 정보가 프로세스마다 다릅니다. 명시적으로 공유한 영역은 예외가 될 수 있습니다."></div><div class="printonly key"><b>다를 수 있다</b> · 주소 변환에 쓰는 정보가 프로세스마다 다릅니다. 명시적으로 공유한 영역은 예외가 될 수 있습니다.</div></div>
+<div class="response"><h3>마무리 기록</h3>
+<p>① S01의 D02 쓰기와 D99 읽기는 각각 어느 검사에서 거부되었나요?<br>② T01이 채점에 필요한 권한과, 모의 검사만으로는 확인하지 못하는 사실을 한 가지씩 쓰세요.</p>
+<textarea id="answer" class="screen" aria-label="오늘의 판정 근거 작성" placeholder="요청한 사용자, 자원, 작업과 거부 근거를 적으세요."></textarea>
+<div class="screen local"><small>입력한 답은 저장되지 않습니다. 닫기 전에 복사하세요.</small><button class="btn" data-note>내 답안 복사</button></div><div class="printonly lines"></div></div>
+<details class="solve"><summary>답안 예시 보기</summary><div class="ans">① D02는 등록되어 있지만 S01의 쓰기 규칙이 없어 거부되었다. D99는 자원 등록 검사에서 먼저 거부되었다. ② T01은 D03을 읽고 F01에 의견을 쓸 수 있어야 한다. 모의 검사가 허용해도 실제 Windows 계정으로 F01을 수정할 수 있는지는 확인되지 않았다.</div></details>
+<aside class="note "><b><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-check"/></svg>이번 주의 결론</b><div>업무를 먼저 정하고 필요한 권한만 부여합니다. 허용 규칙을 찾지 못한 요청은 거부하며, 거부해야 할 사례도 정상 사례와 함께 시험합니다.</div></aside>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>17 &nbsp; / &nbsp; 18</b></div>
+    </article><article class="paper compact support" id="support" data-ch="8" data-p="18" aria-label="실행이 예상과 다를 때">
+    <div class="folio"><span>시스템보안개론 <i> / </i> 2주차</span><span>2.8 &nbsp; 판정 결과 확인</span></div>
+    <div class="inner">
+    <div class="eyebrow"><span>2.8  ·  실습 지원과 근거 자료</span><em></em></div>
+    <h2>실행이 예상과 다를 때</h2>
+    <p class="lead">먼저 어느 프로그램을 실행했는지와 어떤 값을 입력했는지 확인하세요. 실습에서 출력한 거부 문구와 개발 도구의 오류는 원인이 다릅니다.</p>
+    <div class="scroll"><table class=""><colgroup><col style="width:32%"><col style="width:68%"></colgroup><thead><tr><th scope="col">상황</th><th scope="col">먼저 확인할 사항</th></tr></thead><tbody><tr><th scope="row"><code>cargo</code>를 찾지 못함</th><td>Rust 설치 여부를 확인하고 VS Code를 완전히 종료한 뒤 다시 엽니다. <code>rustup show active-toolchain</code>에서 stable과 windows-msvc를 확인합니다.</td></tr><tr><th scope="row"><code>link.exe</code> 관련 오류</th><td>Visual Studio Installer에서 C++를 사용한 데스크톱 개발, 해당 CPU용 MSVC 도구와 Windows SDK를 확인합니다.</td></tr><tr><th scope="row"><code>Cargo.toml</code>을 못 찾음</th><td><code>Test-Path .\Cargo.toml</code>이 True가 되는 폴더를 엽니다. ZIP을 모두 풀고 안쪽의 <code>week02_security</code>를 선택했는지 확인합니다.</td></tr><tr><th scope="row">실행 대상을 못 고름</th><td><code>cargo run --bin lab2</code>처럼 파일 이름을 지정합니다. 이름 뒤에 <code>.rs</code>를 붙이지 않습니다.</td></tr><tr><th scope="row">실습 3이 바로 종료됨</th><td>명령 뒤에 <code>-- S01 D02 read</code>를 붙여 실행합니다. 실습 3은 명령줄을 읽어 한 건만 검사합니다.</td></tr><tr><th scope="row">분명히 등록했는데 거부됨</th><td><code>D02</code>와 <code>d02</code>는 다릅니다. 대소문자와 순서를 확인한 후 사용자, 자원, 작업을 같은 행에서 찾습니다.</td></tr><tr><th scope="row">테스트가 0개로 나옴</th><td><code>cargo test --bin lab3</code>로 실행합니다. 테스트는 세 번째 파일에만 들어 있습니다.</td></tr></tbody></table></div>
+<div class="terms"><b>이번 실습의 실행 범위</b><p>읽기와 쓰기는 표에 대조할 문자열입니다. 프로그램은 실물 자료를 열거나 Windows 계정의 권한을 변경하지 않습니다. Cargo가 컴파일 중에 만드는 <code>target</code> 폴더는 실행 파일과 빌드 결과를 보관하는 장소입니다.</p></div>
+<h3>공식 자료에서 더 읽기</h3>
+<div class="refs"><div class="refline"><b>Microsoft Learn · 실행과 격리</b><span>CPU 실행 모드와 프로세스별 주소 공간</span><div><a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/windows/hardware/drivers/gettingstarted/user-mode-and-kernel-mode">실행 모드 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/windows/win32/memory/virtual-address-space">가상 주소 공간 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/windows/win32/procthread/about-processes-and-threads">프로세스와 스레드 ↗</a></div></div><div class="refline"><b>Microsoft Learn · 파일 접근</b><span>시스템 호출과 Windows 파일 권한</span><div><a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/windows/hardware/drivers/kernel/libraries-and-headers">시스템 서비스 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/windows/win32/fileio/file-security-and-access-rights">파일 접근권한 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/windows/win32/secauthz/how-dacls-control-access-to-an-object">DACL 검사 ↗</a></div></div><div class="refline"><b>NIST · OWASP</b><span>업무에 필요한 권한과 기본 거부</span><div><a target="_blank" rel="noopener noreferrer" href="https://csrc.nist.gov/glossary/term/least_privilege">최소 권한 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">인가 원칙 ↗</a></div></div><div class="refline"><b>Rust · Cargo</b><span>자료형과 조회, 명령줄 입력과 테스트</span><div><a target="_blank" rel="noopener noreferrer" href="https://doc.rust-lang.org/book/ch03-02-data-types.html">튜플 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://doc.rust-lang.org/std/primitive.slice.html#method.contains">contains ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://doc.rust-lang.org/book/ch12-01-accepting-command-line-arguments.html">명령줄 인수 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://doc.rust-lang.org/cargo/commands/cargo-run.html">실행 ↗</a> &nbsp; / &nbsp; <a target="_blank" rel="noopener noreferrer" href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html">테스트 ↗</a></div></div></div>
+<p class="caption">학생 ID와 문서 ID, 권한표와 가상 주소는 수업용 예시입니다. 위 공식 자료는 외부 링크이며 본문과 코드 설명은 인터넷 연결 없이 사용할 수 있습니다.</p>
+    </div>
+    <div class="pfoot"><span>운영체제의 보호 구조와 최소 권한</span><b>18 &nbsp; / &nbsp; 18</b></div>
+    </article><div class="bottom screen"><a id="back" href="#start"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-prev"/></svg> <span>수업 안내</span></a><a id="forward" href="#s2"><span>다음 단원</span> <svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-next"/></svg></a></div>
+</main></div>
+<div class="bubble screen" id="bubble" hidden role="tooltip"><div class="triangle"></div><div class="bubhead"><span id="bubnr"></span><button id="cTip" aria-label="설명 닫기"><svg class="ic" focusable="false" aria-hidden="true"><use href="#ico-close"/></svg></button></div><b id="bubtitle"></b><div id="bubtext"></div><small id="pintext"></small></div>
+<div class="toast screen" id="toast" role="status" hidden></div>
+<dialog id="copyarea"><h3>내용을 선택해 복사하기</h3><p>자동 복사를 사용할 수 없습니다. 아래 내용을 전체 선택해 복사하세요.</p><textarea aria-label="복사할 내용" readonly></textarea><button class="solid">닫기</button></dialog>
+<script>const codeFiles={"1": "fn main() {\n    let student = \"S01\";\n    let resource = \"D02\";\n    let allowed_action = \"read\";\n\n    for action in [\"read\", \"write\"] {\n        let result = if action == allowed_action {\n            \"허용\"\n        } else {\n            \"거부\"\n        };\n\n        println!(\"{student} {resource} {action} → {result}\");\n    }\n}\n", "2": "fn main() {\n    let rules = [\n        (\"S01\", \"D02\", \"read\"),\n        (\"S02\", \"D02\", \"read\"),\n        (\"S02\", \"D03\", \"read\"),\n        (\"T01\", \"D02\", \"read\"),\n        (\"T01\", \"D03\", \"read\"),\n        (\"T01\", \"F01\", \"read\"),\n        (\"T01\", \"F01\", \"write\"),\n    ];\n\n    let requests = [\n        (\"S01\", \"D02\", \"read\"),\n        (\"S01\", \"D02\", \"write\"),\n        (\"T01\", \"D03\", \"write\"),\n        (\"T01\", \"F01\", \"write\"),\n        (\"S01\", \"D99\", \"read\"),\n    ];\n\n    for request in requests {\n        let (user, resource, action) = request;\n        let allowed = rules.contains(&request);\n        let result = if allowed { \"허용\" } else { \"거부\" };\n        println!(\"{user} {resource} {action} → {result}\");\n    }\n}\n", "3": "fn decide(user: &str, resource: &str, action: &str) -> Result<(), &'static str> {\n    let resources = [\"D02\", \"D03\", \"F01\"];\n    if !resources.contains(&resource) {\n        return Err(\"미등록 자원\");\n    }\n\n    let rules = [\n        (\"S01\", \"D02\", \"read\"),\n        (\"S02\", \"D02\", \"read\"),\n        (\"S02\", \"D03\", \"read\"),\n        (\"T01\", \"D02\", \"read\"),\n        (\"T01\", \"D03\", \"read\"),\n        (\"T01\", \"F01\", \"read\"),\n        (\"T01\", \"F01\", \"write\"),\n    ];\n\n    if rules.contains(&(user, resource, action)) {\n        Ok(())\n    } else {\n        Err(\"허용 규칙 없음\")\n    }\n}\n\nfn main() {\n    let args: Vec<String> = std::env::args().collect();\n    if args.len() != 4 {\n        println!(\"거부 | 사용자 자원 작업을 순서대로 입력하세요.\");\n        return;\n    }\n\n    match decide(&args[1], &args[2], &args[3]) {\n        Ok(()) => println!(\"허용 | 규칙 일치\"),\n        Err(reason) => println!(\"거부 | {reason}\"),\n    }\n}\n\n#[test]\nfn student_can_read_notes() {\n    assert_eq!(decide(\"S01\", \"D02\", \"read\"), Ok(()));\n}\n\n#[test]\nfn student_cannot_write_notes() {\n    assert_eq!(decide(\"S01\", \"D02\", \"write\"), Err(\"허용 규칙 없음\"));\n}\n\n#[test]\nfn unknown_resource_is_rejected() {\n    assert_eq!(decide(\"S01\", \"D99\", \"read\"), Err(\"미등록 자원\"));\n}\n\n#[test]\nfn only_owner_or_tutor_reads_submission() {\n    assert_eq!(decide(\"S01\", \"D03\", \"read\"), Err(\"허용 규칙 없음\"));\n    assert_eq!(decide(\"S02\", \"D03\", \"read\"), Ok(()));\n    assert_eq!(decide(\"T01\", \"D03\", \"read\"), Ok(()));\n}\n\n#[test]\nfn tutor_writes_feedback_only() {\n    assert_eq!(decide(\"T01\", \"F01\", \"write\"), Ok(()));\n    assert_eq!(decide(\"T01\", \"D03\", \"write\"), Err(\"허용 규칙 없음\"));\n    assert_eq!(decide(\"T01\", \"D02\", \"write\"), Err(\"허용 규칙 없음\"));\n}\n\n#[test]\nfn unknown_user_is_rejected() {\n    assert_eq!(decide(\"U99\", \"D02\", \"read\"), Err(\"허용 규칙 없음\"));\n}\n\n#[test]\nfn unknown_action_is_rejected() {\n    assert_eq!(decide(\"S01\", \"D02\", \"delete\"), Err(\"허용 규칙 없음\"));\n}\n"},tips={"1-1": ["함수의 시작", "fn은 함수를 정의합니다. 이 프로그램은 main의 첫 문장부터 실행합니다."], "1-2": ["가상 학생을 고정", "S01은 수업에서 정한 가상의 학생 ID입니다. 이 예제에서 사용자 값은 화면에 표시하는 용도입니다."], "1-3": ["비교할 자료를 고정", "강의안을 가리키는 ID가 D02입니다. 실제 Windows 파일의 경로와는 관계가 없습니다."], "1-4": ["필요한 권한 한 가지", "이 학생에게 필요한 일은 강의안을 읽는 것입니다. allowed_action에 read 하나만 둡니다."], "1-6": ["두 작업을 차례로 확인", "대괄호는 두 항목을 담은 배열입니다. for는 read를 action에 넣고 한 번, write를 넣고 다시 한 번 본문을 실행합니다."], "1-7": ["조건으로 결과를 정하기", "==는 두 값이 같은지 확인합니다. Rust에서 if는 값을 만들 수 있어, 선택된 문자열을 result에 저장합니다. =는 값을 정할 때 사용합니다."], "1-8": ["첫 번째 반복", "action이 read이면 허용한 작업과 같습니다. 이 갈래의 마지막 값인 “허용”을 result에 넣습니다."], "1-9": ["일치하지 않는 경우", "else는 조건이 거짓인 경우입니다. 두 번째 반복에서 write가 read와 다르므로 이쪽으로 옵니다."], "1-10": ["두 번째 반복", "쓰기 권한이 없으므로 “거부”가 결과가 됩니다. 읽기 허용을 쓰기까지 확대하지 않습니다."], "1-11": ["문장이 끝나는 위치", "중괄호가 if 전체를 닫습니다. 이어지는 세미콜론은 let result = … 문장을 끝냅니다. 두 갈래의 문자열 뒤에는 세미콜론을 붙이지 않습니다."], "1-13": ["결과 표시", "중괄호 안에 쓴 이름이 해당 값으로 바뀝니다. println!은 텍스트 한 줄을 보여 줍니다. 실제로 읽거나 저장하는 동작은 없습니다."], "2-1": ["함수의 시작", "fn은 함수를 정의합니다. 이 프로그램은 main의 첫 문장부터 실행합니다."], "2-2": ["허용 정책표", "rules는 허용할 조합을 보관하는 배열입니다. 아래 괄호 한 묶음이 표의 한 행입니다."], "2-12": ["시험할 요청 다섯 건", "요청과 규칙을 서로 다른 배열에 둡니다. 요청 목록에 넣는 일만으로 권한이 생기지 않습니다."], "2-13": ["학생의 강의안 읽기", "요청의 세 값이 3행의 규칙과 정확히 같아 허용됩니다."], "2-14": ["작업만 바뀐 요청", "학생 S01이 같은 자료에 쓰기를 요청합니다. 3행은 read만 허용하므로 일치하지 않습니다."], "2-15": ["조교의 제출본 수정", "7행은 T01에게 제출본 읽기만 허용합니다. 별도의 쓰기 규칙을 찾지 못합니다."], "2-16": ["조교의 의견 작성", "사용자와 작업이 15행과 같아도 자원은 F01입니다. 9행의 규칙과 일치합니다."], "2-17": ["등록하지 않은 자료", "D99에 대해 일치하는 행이 없어 거부합니다. 이 예제는 미등록 자원과 다른 거부 이유를 아직 나누지 않습니다."], "2-20": ["요청 배열을 순회", "한 번 반복할 때마다 세 값이 한 묶음으로 request에 들어옵니다. 다섯 번 반복합니다."], "2-21": ["튜플을 풀어 쓰기", "하나의 묶음을 사용자, 자원, 작업이라는 세 이름으로 풀어냅니다. 문자열 참조는 복사할 수 있어 원래 request도 계속 쓸 수 있습니다."], "2-22": ["전체 조합 찾기", "contains는 배열 안에 같은 원소가 있는지 확인합니다. &request는 비교할 묶음을 잠시 빌려 줍니다. 세 항목이 같은 행에서 전부 일치해야 true가 됩니다."], "2-23": ["기본 거부", "하나라도 일치하는 규칙이 있으면 허용합니다. 하나도 없으면 else에서 거부합니다. 일부 항목만 일치하는 것은 부족합니다."], "2-24": ["요청과 결론 출력", "한 줄에 사용자, 자원, 작업, 판정 순서로 표시합니다. 실제 파일을 열지 않습니다."], "2-3": ["S01의 강의안 읽기", "S01은 이 수업의 수강생입니다. D02에 읽기만 허용합니다."], "2-4": ["S02의 강의안 읽기", "S02도 같은 수업의 학생입니다. S01에 대한 규칙과 별개로 수강생의 읽기 권한을 적습니다."], "2-5": ["소유자의 제출본 읽기", "D03의 소유자는 S02입니다. 마감 후에는 자신의 답안도 읽기만 할 수 있습니다."], "2-6": ["조교의 강의안 읽기", "T01은 채점 기준을 확인하려고 강의안을 읽습니다. 원본을 수정할 필요는 없습니다."], "2-7": ["조교의 제출본 읽기", "T01은 담당 조교여서 답안을 읽을 수 있습니다. 이 규칙은 답안 수정을 허용하지 않습니다."], "2-8": ["조교의 의견 초안 읽기", "T01은 자신이 작성 중인 의견을 다시 열어 봐야 합니다. 읽기와 쓰기를 별도 행으로 둡니다."], "2-9": ["조교의 의견 초안 쓰기", "수정할 수 있는 대상은 F01입니다. 이 행이 있다고 해서 D03에 쓰는 요청까지 허용되지 않습니다."], "3-1": ["판정 함수의 약속", "user, resource, action은 빌려 읽는 문자열입니다. Result는 성공과 실패 중 하나를 반환합니다. 성공 값 ()에는 추가 정보가 없고, 실패 값 &'static str은 프로그램 내내 유효한 고정 문구입니다."], "3-2": ["등록 목록", "정책에서 알고 있는 자원은 강의안 D02, 제출본 D03, 의견 초안 F01입니다. 목록에 등록된 것만으로는 작업이 허용되지 않습니다."], "3-3": ["등록 여부부터 확인", "contains는 자원이 있으면 true를 돌려줍니다. 앞의 !는 논리값을 뒤집습니다. 목록에 없을 때만 중괄호 안으로 들어갑니다."], "3-4": ["미등록이면 여기서 종료", "return은 호출한 곳으로 즉시 돌아갑니다. D99는 여기서 Err를 반환하므로 아래의 허용 규칙을 검사하지 않습니다."], "3-7": ["허용 정책표", "rules는 허용할 조합을 보관하는 배열입니다. 아래 괄호 한 묶음이 표의 한 행입니다."], "3-17": ["하나의 행에서 세 값 대조", "괄호 안에 세 값을 묶고 &로 빌려 줍니다. 사용자가 같아도 자원이나 작업이 다르면 그 규칙은 일치하지 않습니다."], "3-18": ["성공을 나타내는 Ok", "바깥쪽 Ok는 성공을 표시합니다. 안쪽 ()는 유닛 값이라고 하며, 성공 외에 따로 돌려줄 내용이 없다는 뜻입니다."], "3-19": ["일치하지 않았을 때", "등록된 자원에 대해서도 허용 규칙이 하나도 없으면 이 갈래로 옵니다."], "3-20": ["허용 목록의 기본값", "처음 보는 사용자나 미정의 작업도 같은 경로로 거부됩니다. 등록되지 않은 자원은 4행에서 이미 분리했습니다."], "3-21": ["마지막 식이 반환값", "if와 else 중 선택된 결과가 함수의 마지막 값입니다. 뒤에 세미콜론이 없으므로 그 값을 호출한 쪽으로 돌려줍니다."], "3-24": ["실행 순서", "일반 실행은 여기부터 시작합니다. 위쪽의 decide 함수는 아래 31행에서 호출됩니다."], "3-25": ["명령줄에서 전달받은 값", "std::env::args()가 실행할 때 전달한 값을 차례로 제공합니다. collect()가 이를 문자열 목록인 Vec<String>으로 모읍니다."], "3-26": ["항목이 네 개인 이유", "대개 첫 항목은 실행 파일 이름 또는 경로입니다. 뒤에 사용자, 자원, 작업 세 개를 더합니다. !=는 같지 않다는 뜻입니다. 길이를 먼저 검사해 잘못된 위치를 읽지 않습니다."], "3-27": ["형식이 올바르지 않을 때", "사용자, 자원, 작업 중 하나라도 빠지거나 값이 더 들어오면 안내 문구를 출력합니다."], "3-28": ["잘못된 형식은 중단", "main을 끝내므로 인덱스에 접근하지 않습니다. 이 경로에서는 decide도 실행하지 않습니다."], "3-31": ["명령줄 값을 판정 함수에 전달", "인덱스는 0부터 시작합니다. args[1]은 사용자, [2]는 자원, [3]은 작업입니다. &로 각 값을 빌리고 match로 판정 결과를 나눕니다."], "3-32": ["허용 출력", "Ok(())인 경우에만 실행합니다. 허용 문구는 모의 정책의 결론이며 파일을 열었다는 뜻은 아닙니다."], "3-33": ["거부 이유 출력", "Err 안의 문구를 reason으로 받아 화면에 표시합니다. 입력에 따라 미등록 자원 또는 허용 규칙 없음이 나옵니다."], "3-8": ["S01의 강의안 읽기", "S01은 이 수업의 수강생입니다. D02에 읽기만 허용합니다."], "3-9": ["S02의 강의안 읽기", "S02도 같은 수업의 학생입니다. S01에 대한 규칙과 별개로 수강생의 읽기 권한을 적습니다."], "3-10": ["소유자의 제출본 읽기", "D03의 소유자는 S02입니다. 마감 후에는 자신의 답안도 읽기만 할 수 있습니다."], "3-11": ["조교의 강의안 읽기", "T01은 채점 기준을 확인하려고 강의안을 읽습니다. 원본을 수정할 필요는 없습니다."], "3-12": ["조교의 제출본 읽기", "T01은 담당 조교여서 답안을 읽을 수 있습니다. 이 규칙은 답안 수정을 허용하지 않습니다."], "3-13": ["조교의 의견 초안 읽기", "T01은 자신이 작성 중인 의견을 다시 열어 봐야 합니다. 읽기와 쓰기를 별도 행으로 둡니다."], "3-14": ["조교의 의견 초안 쓰기", "수정할 수 있는 대상은 F01입니다. 이 행이 있다고 해서 D03에 쓰는 요청까지 허용되지 않습니다."], "3-37": ["테스트로 등록하기", "#[test]는 바로 다음 함수를 테스트 대상으로 표시합니다. cargo test --bin lab3을 실행하면 이 검사도 포함됩니다."], "3-38": ["함수 이름으로 목적 확인", "수강생이 강의안을 읽을 수 있는지 확인합니다. 실패 목록의 이름을 이 함수와 맞춰 보세요."], "3-42": ["테스트로 등록하기", "#[test]는 바로 다음 함수를 테스트 대상으로 표시합니다. cargo test --bin lab3을 실행하면 이 검사도 포함됩니다."], "3-43": ["함수 이름으로 목적 확인", "학생의 강의안 쓰기를 막는지 확인합니다. 실패 목록의 이름을 이 함수와 맞춰 보세요."], "3-47": ["테스트로 등록하기", "#[test]는 바로 다음 함수를 테스트 대상으로 표시합니다. cargo test --bin lab3을 실행하면 이 검사도 포함됩니다."], "3-48": ["함수 이름으로 목적 확인", "D99를 미등록 자원으로 구분하는지 확인합니다. 실패 목록의 이름을 이 함수와 맞춰 보세요."], "3-52": ["테스트로 등록하기", "#[test]는 바로 다음 함수를 테스트 대상으로 표시합니다. cargo test --bin lab3을 실행하면 이 검사도 포함됩니다."], "3-53": ["함수 이름으로 목적 확인", "소유자와 담당 조교만 제출본을 읽는지 확인합니다. 실패 목록의 이름을 이 함수와 맞춰 보세요."], "3-59": ["테스트로 등록하기", "#[test]는 바로 다음 함수를 테스트 대상으로 표시합니다. cargo test --bin lab3을 실행하면 이 검사도 포함됩니다."], "3-60": ["함수 이름으로 목적 확인", "조교의 쓰기를 의견 초안에만 허용하는지 확인합니다. 실패 목록의 이름을 이 함수와 맞춰 보세요."], "3-66": ["테스트로 등록하기", "#[test]는 바로 다음 함수를 테스트 대상으로 표시합니다. cargo test --bin lab3을 실행하면 이 검사도 포함됩니다."], "3-67": ["함수 이름으로 목적 확인", "미등록 사용자를 거부하는지 확인합니다. 실패 목록의 이름을 이 함수와 맞춰 보세요."], "3-71": ["테스트로 등록하기", "#[test]는 바로 다음 함수를 테스트 대상으로 표시합니다. cargo test --bin lab3을 실행하면 이 검사도 포함됩니다."], "3-72": ["함수 이름으로 목적 확인", "정의되지 않은 작업을 거부하는지 확인합니다. 실패 목록의 이름을 이 함수와 맞춰 보세요."], "3-39": ["실제 결과와 기대값 비교", "S01의 강의안 읽기는 허용해야 합니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-44": ["실제 결과와 기대값 비교", "같은 학생이 쓰기를 요청하면 허용 규칙이 없어야 합니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-49": ["실제 결과와 기대값 비교", "D99에 대해서는 다른 거부 이유가 나오면 실패합니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-54": ["실제 결과와 기대값 비교", "S01은 S02의 개인 답안을 열람할 수 없습니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-55": ["실제 결과와 기대값 비교", "S02는 자신이 제출한 답안을 확인할 수 있습니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-56": ["실제 결과와 기대값 비교", "담당 조교는 해당 제출본을 읽어야 합니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-61": ["실제 결과와 기대값 비교", "T01은 의견 초안을 저장할 수 있습니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-62": ["실제 결과와 기대값 비교", "저장 대상이 제출본 D03으로 바뀌면 거부해야 합니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-63": ["실제 결과와 기대값 비교", "저장 대상이 강의안 D02인 경우도 거부합니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-68": ["실제 결과와 기대값 비교", "U99는 이 수업의 허용 목록에 없습니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."], "3-73": ["실제 결과와 기대값 비교", "delete라는 낯선 작업은 어떤 규칙에도 없습니다. 파일을 삭제하는 코드는 실행하지 않습니다. assert_eq!는 왼쪽 함수 결과와 오른쪽 기대값이 다르면 이 검사를 실패로 기록합니다."]},titles=["", "운영체제가 보호하는 자원", "사용자 모드와 커널 모드", "시스템 호출과 접근 검사", "프로세스 격리", "최소 권한의 원칙", "가상 실습실의 접근 정책표", "Rust 정책 검사기", "판정 결과 확인"],projectZip="data:application/zip;base64,UEsDBBQAAAAIAFp0kl1mVxZcgwAAAJ8AAAAaAAAAd2VlazAyX3NlY3VyaXR5L0NhcmdvLmxvY2tNizELwjAQRvf8iiPdQxVXQXBydytFzuQaj6aXklyV/nvj5vTge9/r4P7iChMngkbcNC+o7DGlHS6RhAoqBXjucMUSszMd3PR3ldwgShKannKBBWXDBBRYWaIzbyqVs8AZTsYMw4p+xkjjaAQXaqv9EM398VHJb4V1t3+F7d3B9dZ8AVBLAwQUAAAACABadJJdR2/aPVoAAABmAAAAGgAAAHdlZWswMl9zZWN1cml0eS9DYXJnby50b21sLclNCoAgEAbQ/ZxCPICYtO0kEWH6VUNl0vRDt6+g7Xt19mHyAxpKfoGqlL6AybpWEI6N91vTiU14Td9ZUxirCZH3X5x1paZ8dDPL+ELvZwFRHZGRIlJgSEMPUEsDBBQAAAAIAHR0kl2MvHeR/wUAALILAAAZAAAAd2VlazAyX3NlY3VyaXR5L1JFQURNRS5tZI1WXU8bVxB9318xUh54iO2AURXlmahSVFWKSkSlqlLlmG2x4tiRP6CpeDBhQQ52FBPsYsiuuzQGbOSqa2OIUaAP/Sl93Dv7Hzpz9669IahpJOK1d+7cmTNnzswtwIqJW21vwxSnQ2yUXccUBzbE8d0lOh1YBdwfYnMNB0O0TbSaQGZecwTuWQ8PHNwrAZ6ZuFkF97zqNUxN+zaVWcyu5GFmBv5+DwvzMJdd1Pnxm2K+APlC4nFah6/nF+ZigHsjcV4CYV2iNRSjqvitJ456rkM+dzfFVh3mErmfsuDVDXFgom15WyNsbYhKWVTadLrSxq0ztAxA0/AaQ3CHJTqOrZqKBc1LOsd23q8vvYYNXsPA/bryT2eVJ027dUvC0Nr2Gk135GjaTAy+e/AQvGoVOTgDxElHbNcAz+t4bnqNbhCEyg93a2iYyh7+2XwD3uuheFWni4bkkMOQucQK2adpShaEU+cfGXNKnVJd0fUn0/Ef8nqymEsVnqvz4vCSXFwFgcZj4O01sHWo7ssRpNFEJpF+/oueY1t+a404i1NK13DEnyNh1GRAuF6e/KLOP8yu6Ln5JT2dljBOLpoleBuGaFG5TzaEfcGvCVHAtoH17hjSMQx+WSOw4hc/+jS/nIxAUpZPDAy0Dff0Eh7lino4yu64AED/OJniM8gvZVcgkSyklvVoIZtNJ5cSqczYIAnRhWX5zXcejS7ruXwq61s80gmPh4nCEsS+n+Ct6huwQPKQGEusZ+DRIDI75phYmrYa1HFVcYxA6Hrbpv+dvChQYFVbjUaj4z86mM8l7zxOZe6kE49nYrk8nWDUvMYerlvcPGhdER1k1+w4TAxCgzpJnBtk6meUK2YoK3IC7ASueY0rr7tl3O+C+97Eiz24y/Gzz/06Dv6AL9w+EezCcM9qN3uNX/c663tlKKgwWG7KvpHeuPLuoIQveopVbt/hpqUf0LQ/F/8sPcL89Azcn45DTk8s0s2aAnVWqgk1lRiU8XjEluJNm5gpq0Lu97vUyxGg//Ct/NzG3Q1JVKcjDkoyxvpaQEFfJdz3I9HqoFUKasT48wW7tQAeykO8aEoeVmtoN1Re+PuGeFcNcVpUS8QS0SPNkSH5eYYMmDL2oQSIKllpk/iwnXC6WLG4ybmFKnthlRHHJLA18N4aMvmTjiSF3cD+BvNunDWhyYi5DjVKk1RZfp8lJOP+AZNUSJyO6OcvCVzsU4dRflbTHfQAh2V54mNyKoJyLXw6cr0lG/mB5NCqhh6kZfwmy+tHyPIR+RSVoahcAI0En3U3HJAPEUV85sGU72OKq8VwUYsFOirpLQVHFX0oR0JFdqwwP4TGANWZtdteU3I/OcttwRFxyY6r4G2ekQiFVYcKwiOh3FTdooWE5b9p/L8MV0jI9c9b3rvnu9SwbFLyRDtOY0q1+GrQ5DyILppTEZhSHXhdBRSaYQMW+52+OLBUE01NcAvnWiDZDEWmacxnYhde1cVOUJO78CyRz+uLEZiGHxOptL54k5SrniJcOywjBDsVx9tthvvKnyhtQ2mNVF/+kCojC3xMglASxy/DPb9uidYZj3k8XkN7+4Yh4qu81OtBnXYCTePmpdAf3JfqOG4uHrlHhpxpr0nWOlIjaMDvkLo5b5iO5BaNPqNGmhDeOa7rN0uVbF+5JEgW8YwRjaq6j9WGU5IyQtvAR86Gn6hWOMgRHrGMkFjJvGwTiL/8ocYTuWIZ8CWI7iHMSHK2uA+6DgR7mHtK4tCIgOjWOcejntrgIoEbtSwxxtQr+1XWQyLQC171Su7gKuR5vDIF1BPO62AgcPdWTM6VVYMWM3qtwpuk/HG6TSW6imiT7iUuk9aWlEaLSkfFwMQwRqTjVG053yW0F1U6TPRxCB4+UqA3ekFtUFL4afga/RAFJe3lbuX8Jf2efOA6dYlcRpu6jAU6WO3YjA5RbnKZO7UjkE5lnsT0n3XAZlscyvoupPLFRBrmC8XFVBYeZGghSqf1HOc4d/s2iFcOL9lrPW+zz3wXjhmRSzBTKajU/P2vgvtxfc1bN2/clf4FUEsDBBQAAAAIAFp0kl3vEwTavwAAAEkBAAAfAAAAd2VlazAyX3NlY3VyaXR5L3NyYy9iaW4vbGFiMS5yc0vLU8hNzMzT0FSo5lIAgpzUEoXiktKU1LwSBVsFpWADQyVruERRanF+aVFyKkjGxcAISSYxJye/PDUlPjG5JDM/DyRflJqYAlQAVpGWX6QAlcnMU4iGyOkoKJUXZZakKsVCrUaypTQHZHtmGkyXrS26DQgtIKD0dnrHm1krleCCtQqpOcWp6KpebdzwelsDkiqo+0CgoCgzryQnT1FDqRrq/1qFapiHgUyIvbUKj9omgcWBTqxV0oSEQC1XLRcAUEsDBBQAAAAIAFp0kl20sU52DQEAAMoCAAAfAAAAd2VlazAyX3NlY3VyaXR5L3NyYy9iaW4vbGFiMi5yc0vLU8hNzMzT0FSo5lIAgpzUEoWi0pzUYgVbhWiwCAhoKAUbGCrpKCi5GBiBqKLUxBQlTR0UeSPi5I2xy4cQMB8uj1+/G4QiJF9elFmSClMQa82F8HpqYWlqcQnpvkeWRzEdm/NxK8DmPlQrLC3RnQBzf1p+Ecz9Cpl5CK9Uw00B+VCjtDi1SAcoW5xfWpScqqOQmFySmZ+nCfQxVIc1ivrEnJz88tQUkDQoWegl5+eVABNMsYYaVLkmqnqgwaU5JUDlmWlwvdUKSm+nd7yZtVJJoVYhNac4FSTyauOG19sagCII/QVFmXklOXmKGkrVIFfWKlTDnAlkQtxZq/CobRJYHGhLrRLU8lquWi4AUEsDBBQAAAAIAFp0kl3/ks0mmQIAAOMHAAAfAAAAd2VlazAyX3NlY3VyaXR5L3NyYy9iaW4vbGFiMy5yc6VUTW/TQBC951dMjBRsKURtw6WhyQl6RaLApYos194UE2cNu2sq1FaqUIt66KEIUEpJED1wQEKCXqCV+EX19j8wa8eOQ77BB6/t8b6Zee/tNCg4xHYdogecsAoUuGBFYIT7AbNJ8m7ZwvVp/GbArRo8IDzwxIpuFKFwkwtLuDZgrAbbOcDLIyLF4FCFde3uwpJWBFzKalldWNTqd6Jf3Qbk019Ltk+F5VKuF5JvRg9SXYyIgFG4x5iuhd8vwrfn4VkX5Kdj+fFYM2K83Vy/gsCLs6cAuraGmaM6onIYsRzNKA7El2aLl0fHH07BT+OT96/Gy7T4FnMFSX5AQhNGo84zZEbi9mVNBDWy5N5v6rphxBwC8TjJxCLGr9uH8vQrXP3qyMsPINuvZfdI623IIe0NCi1MpxsZE1hsk1fgMbFX1gRz6WYN5eDCqVQIfVGpqKhuYJ2eR2yhG6kjVKDkEYWVr8LtTCXPEEV4NK9rV+c/wp97sAPy1TesC13QcwIub2T7QHb3QR525H4nPNoLzzr4+SD8/OX6/Yncv5Cn70qJY/rOGnBQyxL2k+RwFFRF64t1tHv0tJQ+levDJEK1lim0x9tOylz3t7w8ycqq6EWpOSoyuDXtcTsO7ya7IsJvrAvCRV0Rz0XgECpM26KmMo1JfYylUlgc9RcmeZ7Xew2NPgi9+pGYsfAIbEa2mzdF4tVJZhpKHNAm9bdUT7FzTZfj81N0C3FmSb28nO1uzOAYyupT76WJaQkzfWaKQOBdYXCTBxstl3M8OzM1Xh7KPrbvsVAj5k1fpjG7Rk6ZceLG/UXycLNBiLNh2U1TcTCpx9GDaM7KZvTENKz/95eaj7N661Fsqr9Ozr9kjafwvJ6O8zoE5+tM/f4BUEsBAhQDFAAAAAgAWnSSXWZXFlyDAAAAnwAAABoAAAAAAAAAAAAAAKSBAAAAAHdlZWswMl9zZWN1cml0eS9DYXJnby5sb2NrUEsBAhQDFAAAAAgAWnSSXUdv2j1aAAAAZgAAABoAAAAAAAAAAAAAAKSBuwAAAHdlZWswMl9zZWN1cml0eS9DYXJnby50b21sUEsBAhQDFAAAAAgAdHSSXYy8d5H/BQAAsgsAABkAAAAAAAAAAAAAAKSBTQEAAHdlZWswMl9zZWN1cml0eS9SRUFETUUubWRQSwECFAMUAAAACABadJJd7xME2r8AAABJAQAAHwAAAAAAAAAAAAAApIGDBwAAd2VlazAyX3NlY3VyaXR5L3NyYy9iaW4vbGFiMS5yc1BLAQIUAxQAAAAIAFp0kl20sU52DQEAAMoCAAAfAAAAAAAAAAAAAACkgX8IAAB3ZWVrMDJfc2VjdXJpdHkvc3JjL2Jpbi9sYWIyLnJzUEsBAhQDFAAAAAgAWnSSXf+SzSaZAgAA4wcAAB8AAAAAAAAAAAAAAKSByQkAAHdlZWswMl9zZWN1cml0eS9zcmMvYmluL2xhYjMucnNQSwUGAAAAAAYABgC+AQAAnwwAAAAA",rulesData=[["S01", "D02", "read"], ["S02", "D02", "read"], ["S02", "D03", "read"], ["T01", "D02", "read"], ["T01", "D03", "read"], ["T01", "F01", "read"], ["T01", "F01", "write"]];</script>
+<script>(()=>{
+'use strict';
+const doc=document, $=(s,r=doc)=>r.querySelector(s), $$=(s,r=doc)=>Array.from(r.querySelectorAll(s)),id=x=>doc.getElementById(x);
+const body=doc.body, pages=$$('article.paper'), allbtn=id('viewall'),tip=id('bubble');
+let current=pages[0],all=false,sec=1,zoom=1,ticking=false,printed=[],printing=false;
+let anchor=null,pinned=false,tipTimer,toastTimer,touch=false;
+$$('a.zip').forEach(el=>el.href=projectZip);
+$$('.scroll table').forEach(t=>{
+ const hd=$$('thead th',t).map(th=>th.textContent);
+ $$('tbody tr',t).forEach(row=>$$('td',row).forEach((td,i)=>{
+   td.dataset.label=hd[i+1];const box=doc.createElement('div');box.className='tdcont';while(td.firstChild)box.appendChild(td.firstChild);td.append(box);
+ }));
+});
+function menu(on){
+ body.classList.toggle('showmenu',on);id('menu').setAttribute('aria-expanded',String(on));
+ if(on)id('shut').focus();
+}
+id('menu').onclick=()=>menu(true);
+[id('shade'),id('shut')].forEach(b=>b.onclick=()=>{menu(false);id('menu').focus()});
+function progress(t){
+ current=t;const c=+t.dataset.ch,p=+t.dataset.p;
+ id('curr').textContent=t.id==='start'?'수업 안내':('2.'+c+'  '+titles[c]);
+ id('track').firstElementChild.style.width=(100*p/pages.length)+'%';
+ $$('.toc a').forEach(a=>{
+  const on=(a.dataset.section===String(c)||a.dataset.direct===t.id);
+  a.classList.toggle('current',on);
+  if(on)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');
+ });
+}
+function navbottom(){
+ const back=id('back'),next=id('forward');
+ back.hidden=all||sec===1;
+ if(sec>1){back.href='#s'+(sec-1);$('span',back).textContent='2.'+(sec-1)+'  '+titles[sec-1];}
+ const last=all||sec===8;
+ next.href=last?'#start':'#s'+(sec+1);$('span',next).textContent=last?'처음으로':'2.'+(sec+1)+'  '+titles[sec+1];
+}
+function selectedPage(){
+ if(printing)return current;
+ let best=null;
+ for (const a of pages){if(!all&&+a.dataset.ch!==sec)continue;let r=a.getBoundingClientRect();if(r.top<Math.min(260,window.innerHeight*.36)&&r.bottom>0)best=a;}
+ return best||current;
+}
+function gotoPage(key,write=false){
+ let t=id(key);
+ if(!pages.includes(t))t=pages[0];
+ hideTip();menu(false);sec=+t.dataset.ch;
+ pages.forEach(a=>a.classList.toggle('muted',+a.dataset.ch!==sec));
+ body.classList.toggle('allmode',all);
+ progress(t);navbottom();
+ if(write&&location.hash!=='#'+t.id){try{history.pushState(null,'','#'+t.id)}catch{location.hash=t.id;}}
+ if(t.id==='start')window.scrollTo(0,0);else t.scrollIntoView({block:'start',behavior:'instant'});
+}
+body.classList.add('js');
+doc.addEventListener('click',ev=>{
+ const a=ev.target.closest('a[href^="#"]');
+ if(!a||a.hasAttribute('download')||ev.metaKey||ev.ctrlKey||a.hash==='#maincontent')return;
+ let key=a.hash.slice(1);
+ if(pages.includes(id(key))){ev.preventDefault();gotoPage(key,true);id('maincontent').focus({preventScroll:true});}
+});
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+window.addEventListener('popstate',()=>gotoPage(location.hash.slice(1)));
+window.addEventListener('hashchange',()=>gotoPage(location.hash.slice(1)));
+window.addEventListener('scroll',()=>{
+ if(!ticking&&!printing){ticking=true;requestAnimationFrame(()=>{ticking=false;const ca=selectedPage();if(ca!==current)progress(ca);if(anchor){if(!pinned)hideTip();else putTip();}});}
+},{passive:true});
+allbtn.onclick=()=>{
+ const place=selectedPage(), y=place.getBoundingClientRect().top;
+ all=!all;allbtn.setAttribute('aria-pressed',String(all));$('span',allbtn).textContent=all?'단원별 보기':'전체 보기';
+ gotoPage(place.id,true);
+ window.scrollBy(0,place.getBoundingClientRect().top-y);
+};
+function adjust(d){
+ const where=selectedPage(),r=where.getBoundingClientRect(),portion=(r.top-65)/r.height;
+ zoom=Math.max(.9,Math.min(1.4,Math.round(10*(zoom+d))/10));
+ doc.documentElement.style.setProperty('--scale',String(zoom));id('smaller').disabled=zoom<=.9;id('larger').disabled=zoom>=1.4;
+ const rr=where.getBoundingClientRect();window.scrollBy(0,rr.top-65-rr.height*portion);hideTip();
+}
+id('smaller').onclick=()=>adjust(-.1);id('larger').onclick=()=>adjust(.1);
+window.addEventListener('beforeprint',()=>{
+ if(printing)return;printing=true;hideTip();
+ printed=$$('details:not([open])');printed.forEach(el=>el.open=true);
+});
+window.addEventListener('afterprint',()=>{printed.forEach(el=>el.open=false);printed=[];printing=false;});
+id('print').onclick=()=>window.print();
+function notify(s){
+ let x=id('toast');x.hidden=false;x.textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>x.hidden=true,2300);
+}
+async function copy(s,label){
+ if(!s.trim()){notify('먼저 답안을 입력하세요.');return;}
+ try{await navigator.clipboard.writeText(s);notify(label+' 복사했습니다.');return;}catch{}
+ const text=doc.createElement('textarea');text.value=s;text.setAttribute('readonly','');text.style.cssText='position:fixed;top:0;left:-4000px;opacity:0';body.append(text);text.focus({preventScroll:true});text.select();
+ let copied=false;try{copied=doc.execCommand('copy');}catch{}text.remove();
+ if(copied){notify(label+' 복사했습니다.');return;}
+ const d=id('copyarea'),ta=$('textarea',d);ta.value=s;d.showModal();ta.select();
+}
+$('#copyarea button').onclick=()=>id('copyarea').close();
+$$('[data-copy]').forEach(b=>b.onclick=()=>copy($('.raw',b.closest('.cmd')).textContent,'명령을'));
+$$('[data-filecopy]').forEach(b=>b.onclick=()=>copy(codeFiles[b.dataset.filecopy],'lab'+b.dataset.filecopy+'.rs 전체를'));
+$('[data-note]').onclick=()=>copy(id('answer').value,'답안을');
+function hideTip(){
+ clearTimeout(tipTimer);
+ if(anchor){anchor.classList.remove('now');anchor.setAttribute('aria-expanded','false');anchor.removeAttribute('aria-describedby');}
+ tip.hidden=true;anchor=null;pinned=false;
+}
+function putTip(){
+ if(!anchor)return;
+ const a=anchor.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,W=window.innerWidth,H=window.innerHeight;
+ if(a.bottom<40||a.top>H-5){hideTip();return;}
+ const x=Math.max(10,Math.min(a.left+Math.min(a.width*.1,64),W-w-10)),arrow=Math.max(17,Math.min(w-17,a.left+Math.min(122,a.width*.34)-x));
+ const up=a.bottom+12+h>H-10&&a.top>H-a.bottom;
+ const y=up?a.top-h-11:a.bottom+11;
+ tip.style.left=x+'px';tip.style.top=Math.max(8,Math.min(y,H-h-10))+'px';tip.style.setProperty('--x',arrow+'px');tip.classList.toggle('above',up);
+}
+function showTip(row,pin=false){
+ clearTimeout(tipTimer);
+ if(row!==anchor)hideTip();
+ const data=tips[row.dataset.tip];if(!data)return;
+ anchor=row;pinned=pin;row.classList.add('now');row.setAttribute('aria-expanded','true');row.setAttribute('aria-describedby','bubble');
+ const nr=row.dataset.tip.split('-');id('bubnr').textContent='lab'+nr[0]+'.rs   /   '+nr[1]+'행';
+ id('bubtitle').textContent=data[0];id('bubtext').textContent=data[1];id('pintext').textContent=pin?'고정됨 · 같은 줄을 누르거나 Esc로 닫기':'줄을 누르면 설명이 고정됩니다.';
+ tip.hidden=false;putTip();
+}
+function later(){if(!pinned){clearTimeout(tipTimer);tipTimer=setTimeout(hideTip,200);}}
+$$('.line.help').forEach(row=>{
+ row.addEventListener('pointerenter',ev=>{if(ev.pointerType==='mouse'&&!pinned)showTip(row)});
+ row.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse')later()});
+ row.addEventListener('focus',()=>{if(!touch&&row.matches(':focus-visible')&&(!pinned||anchor!==row))showTip(row)});
+ row.addEventListener('blur',()=>{if(row===anchor&&!pinned)later()});
+ row.addEventListener('click',()=>{if(anchor===row&&pinned)hideTip();else showTip(row,true);});
+ row.addEventListener('keydown',ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();row.click();}});
+});
+tip.addEventListener('pointerenter',()=>clearTimeout(tipTimer));tip.addEventListener('pointerleave',later);
+id('cTip').onclick=hideTip;
+doc.addEventListener('pointerdown',ev=>{
+ touch=ev.pointerType==='touch';if(!ev.target.closest('.line.help, .bubble'))hideTip();
+});
+doc.addEventListener('keydown',ev=>{
+ touch=false;if(ev.key==='Escape'){hideTip();if(body.classList.contains('showmenu')){menu(false);id('menu').focus();}}
+ if(ev.key==='Tab'&&anchor)hideTip();
+});
+window.addEventListener('resize',putTip);
+
+
+$$('.quiz').forEach(panel=>{
+ const buttons=$$('button[data-ans]',panel),feed=$('.feed',panel),correct=+panel.dataset.good;
+ buttons.forEach(b=>b.addEventListener('click',()=>{
+  const good=+b.dataset.ans===correct;
+  buttons.forEach(bt=>{bt.setAttribute('aria-pressed',String(bt===b));bt.classList.toggle('wrong',bt===b&&!good);});
+  feed.classList.toggle('retry',!good);feed.textContent=(good?'맞습니다. ':'다시 살펴보세요. ')+feed.dataset.why;
+ }));
+});
+
+const traceData=[
+ [['사용자 요청','접수','S01이 D02 읽기를 요청했습니다.'],['수업 규칙','허용','강의안 읽기 규칙이 있습니다. 서비스가 파일 열기를 요청합니다.'],['Windows','열기 성공','실행 계정의 읽기 권한이 확인되어 읽기용 핸들을 받았습니다.'],['결과','표시 완료','읽기에 성공했다고 가정합니다. 프로그램은 내용을 표시하고 핸들을 닫습니다.']],
+ [['사용자 요청','접수','S01이 D02에 쓰기를 요청했습니다.'],['수업 규칙','거부','학생에게는 읽기만 허용합니다. 서비스가 쓰기를 중단합니다.'],['Windows','미요청','D02 파일을 쓰기용으로 여는 요청이 운영체제에 전달되지 않습니다.'],['결과','저장 안 됨','수업 규칙에 따라 저장할 수 없다고 안내합니다.']],
+ [['사용자 요청','접수','S01이 D02 읽기를 요청했습니다.'],['수업 규칙','허용','수강생의 읽기를 허용합니다. 서비스가 파일 열기를 요청합니다.'],['Windows','접근 거부','서비스의 실행 계정에 읽기 권한이 없어 파일 열기에 실패했습니다.'],['결과','읽기 중단','유효한 핸들을 얻지 못했습니다. 권한 설정 확인이 필요합니다.']],
+ [['사용자 요청','접수','S01이 D02 읽기를 요청했습니다.'],['수업 규칙','허용','D02는 등록된 강의안이고 수강생은 읽을 수 있습니다.'],['Windows','파일 없음','지정한 위치에서 파일을 찾지 못했습니다. 권한 부족과는 다른 오류입니다.'],['결과','읽기 중단','프로그램은 파일을 읽지 않습니다. 저장 위치와 파일 존재 여부를 점검합니다.']]
+];
+function node(tag,value,cls=''){const o=doc.createElement(tag);o.textContent=value;if(cls)o.className=cls;return o}
+let pos=1;
+function showStages(){
+ const trace=traceData[Number(id('caseSelect').value)];
+ id('stages').replaceChildren(...trace.map(([a,b,c],i)=>{
+  const li=node('div','','srow'+(i>=pos?' pending':'')+(i===pos-1?' latest':''));
+  li.append(node('b',String(i+1)+'  '+a),node('span',i<pos?b:'대기',i<pos?(['접수','허용','열기 성공','표시 완료'].includes(b)?'yes':'no'):''),node('span',i<pos?c:'다음 단계에서 확인합니다.'));return li;
+ }));
+ id('traceNext').disabled=id('traceAll').disabled=pos===4;
+}
+id('caseSelect').onchange=id('traceReset').onclick=()=>{pos=1;showStages()};
+id('traceNext').onclick=()=>{pos=Math.min(4,pos+1);showStages()};
+id('traceAll').onclick=()=>{pos=4;showStages()};showStages();
+const mb=id('memB'),memOrig=id('memResult').textContent;
+function writeMem(val){
+ mb.textContent=val?'검토 완료':'검토 전';mb.parentElement.classList.toggle('justwrote',val);
+ id('memResult').textContent=val?'B의 영역 12만 ‘검토 완료’로 바뀌었습니다. A가 바라보는 영역 7에는 여전히 ‘답안 42’가 있습니다.':memOrig;
+ id('memWrite').disabled=val;
+}
+id('memWrite').onclick=()=>writeMem(true);id('memReset').onclick=()=>writeMem(false);
+const checks=$$('.rights input');
+function checkPolicy(){
+ let missing=[],excess=[];
+ for(const c of checks){
+  const [r,a]=c.value.split(':'),must=rulesData.some(([user,resource,action])=>user==='T01'&&resource===r&&action===a);
+  const label=r+(a==='read'?' 읽기':' 쓰기');
+  if(!c.checked&&must)missing.push(label);if(c.checked&&!must)excess.push(label);
+  c.parentElement.classList.toggle('miss',must&&!c.checked);c.parentElement.classList.toggle('over',!must&&c.checked);
+ }
+ const res=id('rightRes'),ok=!missing.length&&!excess.length;
+ res.classList.toggle('reject',!ok);
+ res.replaceChildren(node('b',ok?'필요한 4개 권한을 정확히 선택했습니다.':'선택한 권한 '+checks.filter(c=>c.checked).length+'개'));
+ if(missing.length)res.append(node('div','더 필요한 권한은 '+missing.join(', ')+'입니다.'));
+ if(excess.length)res.append(node('div','제외할 권한은 '+excess.join(', ')+'입니다.'));
+ if(ok)res.append(node('div','두 원본은 읽기만 가능하고 의견 초안은 읽기와 쓰기가 가능합니다.'));
+}
+function pendingCheck(){checks.forEach(c=>c.parentElement.classList.remove('over','miss'));id('rightRes').classList.remove('reject');id('rightRes').textContent='선택을 마친 뒤 ‘권한 확인’을 누르세요.';}
+checks.forEach(c=>c.onchange=pendingCheck);
+id('rightNone').onclick=()=>{checks.forEach(c=>c.checked=false);pendingCheck()};
+id('rightAll').onclick=()=>{checks.forEach(c=>c.checked=true);pendingCheck()};
+id('rightCheck').onclick=checkPolicy;
+const registered=['D02','D03','F01'];
+function query(prefix){
+ const u=id(prefix+'U').value,r=id(prefix+'R').value,a=id(prefix+'A').value;
+ const hit=rulesData.findIndex(([k,m,n])=>u===k&&r===m&&a===n);
+ const known=registered.includes(r), ok=known&&hit!==-1;
+ const reason=ok?'허용 | 규칙 일치':known?'거부 | 허용 규칙 없음':'거부 | 미등록 자원';
+ return {u,r,a,hit,known,ok,reason}
+}
+function matrix(){
+ const {u,r,a,hit,ok,reason}=query('grid');
+ const col=id('gridR').selectedIndex,row=id('gridU').selectedIndex;
+ const td=$$('.policyTable tbody tr')[row].querySelectorAll('td')[col];
+ $$('.policyTable td').forEach(o=>o.classList.remove('hit','stop'));
+ td.classList.add(ok?'hit':'stop');
+ const v=id('matrixVerdict'),word=a==='read'?'읽기':'쓰기';
+ v.classList.toggle('reject',!ok);
+ v.replaceChildren(node('b',u+' '+r+' '+a+' → '+(ok?'허용':'거부')));
+ v.append(node('div',ok?'표에 '+word+'가 있습니다. 허용 규칙 0'+(hit+1)+'과 일치합니다.':td.textContent==='없음'?'선택한 칸에 허용된 작업이 없습니다.':'선택한 칸에는 읽기만 있습니다. 쓰기는 허용되지 않습니다.'));
+}
+function sim(){
+ const {u,r,a,hit,known,ok,reason}=query('sim');
+ const v=id('simRes');
+ v.classList.toggle('reject',!ok);
+ v.replaceChildren(node('b',reason),node('div',ok?'성공 값 Ok(())를 반환했습니다.':known?'20행에서 허용 규칙 없음 오류를 반환했습니다.':'4행에서 미등록 자원 오류를 반환했습니다.'));
+ $('#sim .raw').textContent='cargo run --bin lab3 -- '+[u,r,a].join(' ');
+ const trail=id('simtrace');trail.replaceChildren();
+ const rows=[['자원 등록 검사',known?'목록에 '+r+'이 있습니다.':'목록에 '+r+'이 없습니다.'],['규칙 조회',!known?'미실행 · 17행에 도달하지 않았습니다.':ok?'규칙 0'+(hit+1)+'과 일치합니다. 실습 3의 '+(8+hit)+'행입니다.':'허용 규칙 7개와 비교했지만 세 값이 모두 같은 행이 없습니다.']];
+ rows.forEach(([a,b])=>{let row=node('div','');row.append(node('b',a),node('span',b));trail.append(row)});
+}
+['U','R','A'].forEach(k=>{id('grid'+k).onchange=matrix;id('sim'+k).onchange=sim});
+$$('[data-eg]').forEach(b=>b.onclick=()=>{const s=b.dataset.eg.split(' ');['U','R','A'].forEach((k,i)=>id('sim'+k).value=s[i]);sim()});
+matrix();sim();
+
+
+gotoPage(location.hash.slice(1));
+})();</script></body></html>
