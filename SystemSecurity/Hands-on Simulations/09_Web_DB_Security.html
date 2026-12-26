@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제9장 실전 시뮬레이션 — 세일 새벽, 주문 조회 API가 흔들린다</title>
+<style>:root{--slate:#1c2430;--slate2:#263242;--slate3:#33445a;--emerald:#0e7c66;--emerald2:#12a586;--emerald-soft:#e2f3ee;--amber:#e8a33d;--amber2:#f5c169;--amber-soft:#fdf1dc;--coral:#d95f4b;--coral-soft:#fbe9e5;--blue:#3d6fb4;--blue-soft:#e6eef8;--violet:#6d5ba8;--violet-soft:#ede9f7;--bg:#eef1f4;--card:#ffffff;--ink:#1c2430;--muted:#5b6a7a;--line:#d8e0e8;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;--radius:16px;--shadow:0 6px 24px rgba(28,36,48,.10);--shadow-sm:0 2px 10px rgba(28,36,48,.08)}*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}body{font-family:var(--sans);background:var(--bg);color:var(--ink);line-height:1.65;font-size:16px;-webkit-text-size-adjust:100%}button{font-family:inherit;cursor:pointer}button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}.wrap{max-width:1120px;margin:0 auto;padding:0 18px 64px}header.top{background:linear-gradient(135deg,var(--slate) 0%,var(--slate2) 62%,#1d3a36 100%);color:#fff;padding:34px 0 30px;margin-bottom:22px;position:relative;overflow:hidden}.top-inner{max-width:1120px;margin:0 auto;padding:0 18px;position:relative;z-index:1}.badge{display:inline-flex;align-items:center;gap:7px;background:var(--amber);color:var(--slate);font-weight:800;font-size:.8rem;padding:5px 13px;border-radius:999px}.chapter-tag{display:inline-block;margin-left:8px;border:1px solid rgba(255,255,255,.45);color:#dce6ef;font-size:.8rem;font-weight:600;padding:5px 12px;border-radius:999px}header.top h1{font-size:clamp(1.55rem,4.4vw,2.45rem);line-height:1.28;margin:16px 0 10px;font-weight:800;}header.top h1 .hl{color:var(--amber2)}header.top .sub{color:#c3d0dd;max-width:760px;font-size:1rem}.top-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}.top-meta span{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 12px;font-size:.85rem;color:#e6edf3}.top-meta b{color:#fff}.gauge-bar{position:sticky;top:0;z-index:50;background:rgba(238,241,244,.94);backdrop-filter:blur(8px);padding:10px 0 12px;margin-bottom:18px}.gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.gauge{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 15px 13px;}.gauge .g-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.gauge .g-name{font-weight:800;font-size:.92rem;display:flex;align-items:center;gap:7px}.gauge .g-ico{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex:none}.gauge .g-ico svg{width:15px;height:15px}.g-sec .g-ico{background:var(--emerald-soft);color:var(--emerald)}.g-svc .g-ico{background:var(--blue-soft);color:var(--blue)}.g-trust .g-ico{background:var(--amber-soft);color:#b97a1e}.gauge .g-val{font-family:var(--mono);font-weight:800;font-size:1.25rem}.gauge .g-track{height:10px;background:#e4eaf0;border-radius:999px;margin-top:8px;overflow:hidden}.gauge .g-fill{height:100%;border-radius:999px;}.g-sec .g-fill{background:linear-gradient(90deg,var(--emerald),var(--emerald2))}.g-svc .g-fill{background:linear-gradient(90deg,var(--blue),#6b9bd4)}.g-trust .g-fill{background:linear-gradient(90deg,#cf8a26,var(--amber2))}.gauge .g-fill.danger{background:linear-gradient(90deg,#b23a28,var(--coral))!important}.gauge .g-note{font-size:.76rem;color:var(--muted);margin-top:5px;min-height:1.1em}.gauge .g-delta{font-family:var(--mono);font-size:.78rem;font-weight:700}.delta-up{color:var(--emerald)}.delta-down{color:var(--coral)}.delta-flat{color:var(--muted)}.progress-row{display:flex;align-items:center;gap:14px;margin:4px 0 18px;flex-wrap:wrap}.progress-label{font-weight:800;font-size:.92rem;white-space:nowrap}.progress-track{flex:1;min-width:140px;height:10px;background:#dde5ec;border-radius:999px;overflow:hidden}.progress-fill{height:100%;background:linear-gradient(90deg,var(--emerald),var(--amber));border-radius:999px;}.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;margin-bottom:18px}.card h2{font-size:1.32rem;line-height:1.4;margin-bottom:12px;}.card h3{font-size:1.05rem;margin:20px 0 9px}.card p{margin-bottom:11px;color:#2c3947}.card p:last-child{margin-bottom:0}.lead{font-size:1.04rem}.small{font-size:.88rem;color:var(--muted)}.kicker{display:inline-block;font-size:.76rem;font-weight:800;color:var(--emerald);text-transform:uppercase;margin-bottom:8px}.kicker.amber{color:#b97a1e}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.info-box{border:1px solid var(--line);border-radius:13px;padding:16px 17px;background:#f8fafc}.info-box h4{font-size:.95rem;margin-bottom:7px;display:flex;align-items:center;gap:8px}.info-box p,.info-box li{font-size:.92rem;color:#36465a}.info-box ul{padding-left:18px}.info-box li{margin-bottom:4px}.info-box.emerald{background:var(--emerald-soft);border-color:#bfe3d8}.info-box.amber{background:var(--amber-soft);border-color:#f0d9ac}.info-box.blue{background:var(--blue-soft);border-color:#c4d6ee}.info-box.coral{background:var(--coral-soft);border-color:#f2c6bc}.role-strip{display:flex;gap:16px;align-items:flex-start;background:var(--slate);color:#e8eef4;border-radius:var(--radius);padding:22px 24px;margin-bottom:18px;box-shadow:var(--shadow)}.role-strip .avatar{width:54px;height:54px;flex:none;border-radius:15px;background:linear-gradient(140deg,var(--emerald2),var(--emerald));display:flex;align-items:center;justify-content:center}.role-strip .avatar svg{width:30px;height:30px;color:#fff}.role-strip h2{color:#fff;font-size:1.18rem;margin-bottom:6px}.role-strip p{color:#c3d0dd;font-size:.95rem;margin:0}.role-strip b{color:var(--amber2)}.arch{background:#f8fafc;border:1px solid var(--line);border-radius:13px;padding:16px 12px 8px;margin:14px 0}.arch svg{width:100%;height:auto;display:block}.arch figcaption{font-size:.83rem;color:var(--muted);text-align:center;padding:8px 10px 6px}.evidence-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}.evidence{border-radius:13px;overflow:hidden;border:1px solid var(--slate3);background:var(--slate);}.ev-head{display:flex;align-items:center;gap:9px;padding:10px 14px;background:var(--slate2);color:#fff;font-size:.86rem;font-weight:800}.ev-head .ev-tag{margin-left:auto;font-size:.7rem;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.14);color:#dce6ef;white-space:nowrap}.ev-head .ev-tag.alert{background:var(--coral);color:#fff}.ev-head .ev-tag.warn{background:var(--amber);color:var(--slate)}.ev-head .ev-tag.info{background:var(--blue);color:#fff}.ev-body{padding:13px 15px;font-family:var(--mono);font-size:.8rem;line-height:1.75;color:#cfe0ee;overflow-x:auto}.ev-body .ln{white-space:pre}.ev-body .t{color:#7f96ad}.ev-body .ok{color:#5fd3ae;font-weight:700}.ev-body .warn{color:var(--amber2);font-weight:700}.ev-body .bad{color:#ff9a86;font-weight:700}.ev-body .key{color:#9fc3ea}.ev-body .dim{color:#8ba1b5}.ev-note{padding:10px 15px 13px;font-size:.85rem;color:#aebfd0;border-top:1px dashed rgba(255,255,255,.18);background:rgba(255,255,255,.03)}.ev-note b{color:var(--amber2)}.alert-strip{display:flex;gap:13px;border-radius:13px;padding:15px 18px;margin:16px 0;border:1px solid;font-size:.95rem}.alert-strip svg{width:22px;height:22px;flex:none;margin-top:2px}.alert-strip.red{background:var(--coral-soft);border-color:#f0bcae;color:#7c2d1e}.alert-strip.amber{background:var(--amber-soft);border-color:#eed3a0;color:#6e4d10}.alert-strip.green{background:var(--emerald-soft);border-color:#b5dfd2;color:#0a5243}.alert-strip.blue{background:var(--blue-soft);border-color:#bcd2ec;color:#24476e}.alert-strip b{display:block;margin-bottom:2px}.choices{display:grid;gap:12px;margin-top:18px}.choice{display:flex;gap:15px;text-align:left;width:100%;background:#fff;border:2px solid var(--line);border-radius:14px;padding:17px 19px;align-items:flex-start}.choice:hover:not(:disabled){border-color:var(--emerald2);transform:translateY(-1px)}.choice:disabled{cursor:default;opacity:.92}.choice .c-num{width:34px;height:34px;flex:none;border-radius:10px;background:var(--slate);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:.95rem}.choice .c-body{flex:1;min-width:0}.choice .c-title{font-weight:800;font-size:1rem;line-height:1.45;color:var(--ink)}.choice .c-desc{font-size:.9rem;color:var(--muted);margin-top:4px;line-height:1.55}.choice .c-key{flex:none;font-family:var(--mono);font-size:.72rem;color:var(--muted);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 7px;margin-top:4px}.choice.picked-best{border-color:var(--emerald);background:var(--emerald-soft)}.choice.picked-ok{border-color:var(--amber);background:var(--amber-soft)}.choice.picked-bad{border-color:var(--coral);background:var(--coral-soft)}.choice.reveal-best{border-color:var(--emerald);border-style:dashed}.choice .c-verdict{display:none;margin-top:9px;font-size:.84rem;font-weight:800}.choice.picked-best .c-verdict{display:block;color:var(--emerald)}.choice.picked-ok .c-verdict{display:block;color:#9a6a14}.choice.picked-bad .c-verdict{display:block;color:var(--coral)}.choice.reveal-best .c-verdict{display:block;color:var(--emerald)}.feedback{border-radius:var(--radius);padding:24px 26px;margin-top:18px;border:1px solid;animation:rise .45s cubic-bezier(.22,1,.36,1)}@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}.feedback.best{background:var(--emerald-soft);border-color:#a9dccf}.feedback.ok{background:var(--amber-soft);border-color:#ecd29c}.feedback.bad{background:var(--coral-soft);border-color:#efb8ab}.feedback h3{margin:0 0 9px;font-size:1.12rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.feedback p{font-size:.96rem;color:#2c3947;margin-bottom:10px}.fx-row{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0 4px}.fx-chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.86rem;font-weight:700;display:inline-flex;gap:7px;align-items:center}.fx-chip .n{font-family:var(--mono);font-weight:800}.why-box{background:rgba(255,255,255,.72);border:1px solid rgba(28,36,48,.10);border-radius:12px;padding:15px 18px;margin-top:14px}.why-box h4{font-size:.9rem;margin-bottom:6px;color:var(--slate)}.why-box p{font-size:.92rem;margin-bottom:7px}.why-box p:last-child{margin-bottom:0}.sec-chip{display:inline-block;background:var(--slate);color:#fff;font-size:.74rem;font-weight:800;border-radius:999px;padding:3px 11px;}.sec-chip.emerald{background:var(--emerald)}.sec-chip.amber{background:var(--amber);color:var(--slate)}.btn-row{display:flex;flex-wrap:wrap;gap:11px;margin-top:22px}.btn{border:none;border-radius:12px;padding:14px 26px;font-size:1rem;font-weight:800;display:inline-flex;align-items:center;gap:9px}.btn:hover{transform:translateY(-1px)}.btn-primary{background:var(--emerald);color:#fff;box-shadow:0 6px 18px rgba(14,124,102,.32)}.btn-primary:hover{background:#0a6a57}.btn-dark{background:var(--slate);color:#fff}.btn-dark:hover{background:var(--slate2)}.btn-ghost{background:#fff;color:var(--slate);border:2px solid var(--line)}.btn-ghost:hover{border-color:var(--slate3)}.btn-amber{background:var(--amber);color:var(--slate);box-shadow:0 6px 18px rgba(232,163,61,.35)}.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}.side{position:sticky;top:118px}.side .card{padding:20px 20px}.side h3{margin:0 0 12px;font-size:1rem}.timeline{list-style:none;position:relative;padding-left:22px}.timeline::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--line)}.timeline li{position:relative;padding:0 0 15px;font-size:.87rem;color:#36465a}.timeline li:last-child{padding-bottom:2px}.timeline .tl-dot{position:absolute;left:-22px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--line);z-index:1}.timeline li.done-best .tl-dot{border-color:var(--emerald);background:var(--emerald)}.timeline li.done-ok .tl-dot{border-color:var(--amber);background:var(--amber)}.timeline li.done-bad .tl-dot{border-color:var(--coral);background:var(--coral)}.timeline li.now .tl-dot{border-color:var(--emerald);box-shadow:0 0 0 4px var(--emerald-soft)}.timeline .tl-title{font-weight:800;color:var(--ink);display:block;line-height:1.4}.timeline .tl-sec{font-size:.74rem;color:var(--muted);font-weight:700}.timeline li.pending{color:#93a3b3}.timeline li.pending .tl-title{color:#93a3b3;font-weight:600}.spark-wrap{margin-top:6px}.spark-wrap svg{width:100%;height:auto;display:block}.legend{display:flex;gap:13px;flex-wrap:wrap;font-size:.76rem;color:var(--muted);margin-top:6px}.legend i{width:16px;height:4px;border-radius:2px;display:inline-block;vertical-align:middle;margin-right:5px}.grade-hero{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:center}.grade-badge{width:170px;height:170px;margin:0 auto;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;box-shadow:var(--shadow);position:relative}.grade-badge .g-letter{font-size:4.2rem;font-weight:900;line-height:1}.grade-badge .g-word{font-size:.85rem;font-weight:800;margin-top:5px}.grade-S{background:linear-gradient(145deg,var(--emerald2),var(--emerald))}.grade-A{background:linear-gradient(145deg,#2b8a6e,#14665a)}.grade-B{background:linear-gradient(145deg,var(--blue),#2c5282)}.grade-C{background:linear-gradient(145deg,var(--amber),#c07f1d)}.grade-D{background:linear-gradient(145deg,var(--coral),#a63e2b)}.final-gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.final-gauge{border:1px solid var(--line);border-radius:13px;padding:15px;text-align:center;background:#f8fafc}.final-gauge .fg-name{font-size:.83rem;font-weight:800;color:var(--muted)}.final-gauge .fg-val{font-family:var(--mono);font-size:1.9rem;font-weight:900;line-height:1.25}.final-gauge .fg-start{font-size:.78rem;color:var(--muted)}table.map{width:100%;border-collapse:collapse;font-size:.9rem}table.map th{background:var(--slate);color:#fff;text-align:left;padding:11px 13px;font-size:.84rem}table.map th:first-child{border-radius:10px 0 0 0}table.map th:last-child{border-radius:0 10px 0 0}table.map td{padding:11px 13px;border-bottom:1px solid var(--line);vertical-align:top;color:#2c3947}table.map tr:nth-child(even) td{background:#f8fafc}table.map .sec-no{font-family:var(--mono);font-weight:800;color:var(--emerald);white-space:nowrap}.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}.table-scroll table{min-width:620px}.review-item{display:flex;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);align-items:flex-start}.review-item:last-child{border-bottom:none;padding-bottom:2px}.review-mark{width:36px;height:36px;flex:none;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:.95rem}.review-mark.best{background:var(--emerald)}.review-mark.ok{background:var(--amber);color:var(--slate)}.review-mark.bad{background:var(--coral)}.review-item h4{font-size:.98rem;margin-bottom:3px}.review-item p{font-size:.9rem;color:var(--muted);margin:0}.review-item .r-fx{font-family:var(--mono);font-size:.78rem;font-weight:700;margin-top:5px}.lesson-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.lesson{border-radius:13px;padding:18px;border:1px solid var(--line);background:#f8fafc}.lesson .l-no{font-family:var(--mono);font-weight:900;color:var(--emerald);font-size:.82rem;}.lesson h4{margin:5px 0 7px;font-size:1rem}.lesson p{font-size:.91rem;color:#36465a;margin:0}.checklist{list-style:none}.checklist li{padding:8px 0 8px 32px;position:relative;font-size:.94rem;color:#2c3947;border-bottom:1px dashed var(--line)}.checklist li:last-child{border-bottom:none}.checklist li::before{content:"";position:absolute;left:2px;top:12px;width:17px;height:17px;border-radius:5px;border:2px solid var(--emerald);background:var(--emerald-soft)}.checklist li::after{content:"";position:absolute;left:7px;top:15px;width:5px;height:9px;border:solid var(--emerald);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}footer.foot{text-align:center;color:var(--muted);font-size:.85rem;padding:8px 0 0}footer.foot .foot-line{max-width:760px;margin:0 auto}.resume-banner{display:flex;gap:13px;align-items:center;flex-wrap:wrap;background:var(--blue-soft);border:1px solid #bcd2ec;border-radius:13px;padding:15px 18px;margin-bottom:18px;font-size:.94rem;color:#24476e}.resume-banner b{color:var(--slate)}.resume-banner .spacer{flex:1}@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static}.side .card{margin-bottom:18px}.grade-hero{grid-template-columns:1fr;text-align:center}.final-gauges{grid-template-columns:repeat(3,1fr)}}@media(max-width:680px){body{font-size:15.5px}.wrap{padding:0 13px 48px}.top-inner{padding:0 13px}.card{padding:20px 17px}.gauges{grid-template-columns:1fr;gap:8px}.gauge{padding:10px 13px}.gauge .g-note{display:none}.gauge-bar{position:static}.grid2,.grid3,.evidence-grid,.lesson-grid{grid-template-columns:1fr}.final-gauges{grid-template-columns:1fr}.choice{padding:15px 14px;gap:11px}.choice .c-key{display:none}.role-strip{flex-direction:column;gap:12px;padding:19px}.btn{width:100%;justify-content:center}.btn-row{flex-direction:column}.ev-body{font-size:.74rem}.feedback{padding:19px 16px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}</style>
+</head>
+<body>
+<header class="top">
+<div class="top-inner">
+<div>
+<span class="badge">실전 시뮬레이션</span>
+<span class="chapter-tag">시스템보안개론 제9장 · 웹·애플리케이션·데이터베이스 보안</span>
+</div>
+<h1>세일 새벽, <span class="hl">주문 조회 API</span>가 흔들린다</h1>
+<p class="sub">가상 이커머스 「별빛마켓」 세일 첫날 새벽, API·DB 로그에 이상 조회 패턴이 번집니다. 서비스를 멈추지 않으면서 고객 데이터를 지켜내십시오.</p>
+<div class="top-meta">
+<span>역할 <b>웹 보안 담당자</b></span>
+<span>무대 <b>가상 쇼핑몰 별빛마켓 (가상 사례)</b></span>
+<span>구성 <b>브리핑 + 판단 단계 8개 + 디브리핑</b></span>
+<span>대응 절 <b>9.1 ~ 9.6</b></span>
+</div>
+</div>
+</header>
+<div class="wrap">
+<!-- 게이지 -->
+<div class="gauge-bar" aria-label="현재 상태 게이지">
+<div class="gauges">
+<div class="gauge g-sec">
+<div class="g-head">
+<span class="g-name"><span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>웹 보안</span>
+<span><span class="g-delta" id="delta-sec"></span> <span class="g-val" id="val-sec">72</span></span>
+</div>
+<div class="g-track"><div class="g-fill" id="fill-sec" style="width:72%"></div></div>
+<div class="g-note" id="note-sec">인증·인가·API·DB 통제의 건강도</div>
+</div>
+<div class="gauge g-svc">
+<div class="g-head">
+<span class="g-name"><span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M14 6h4v4"/></svg></span>매출 / 서비스 연속성</span>
+<span><span class="g-delta" id="delta-svc"></span> <span class="g-val" id="val-svc">82</span></span>
+</div>
+<div class="g-track"><div class="g-fill" id="fill-svc" style="width:82%"></div></div>
+<div class="g-note" id="note-svc">세일 매출과 정상 고객의 이용 흐름</div>
+</div>
+<div class="gauge g-trust">
+<div class="g-head">
+<span class="g-name"><span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.8c0 5.7-8 10.7-8 10.7z"/></svg></span>고객 신뢰</span>
+<span><span class="g-delta" id="delta-trust"></span> <span class="g-val" id="val-trust">78</span></span>
+</div>
+<div class="g-track"><div class="g-fill" id="fill-trust" style="width:78%"></div></div>
+<div class="g-note" id="note-trust">개인정보 보호와 투명한 대응에 대한 믿음</div>
+</div>
+</div>
+</div>
+<div id="resume-slot"></div>
+<div class="progress-row" id="progress-row">
+<span class="progress-label" id="progress-label">브리핑</span>
+<div class="progress-track" role="progressbar" aria-label="진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+
+</div>
+<div class="layout">
+<main id="main" aria-live="polite"></main>
+<aside class="side">
+<div class="card">
+<h3>대응 타임라인</h3>
+<ol class="timeline" id="timeline"></ol>
+</div>
+<div class="card">
+<h3>게이지 추이</h3>
+<div class="spark-wrap" id="spark"></div>
+<div class="legend">
+<span><i style="background:#0e7c66"></i>웹 보안</span>
+<span><i style="background:#3d6fb4"></i>매출/연속성</span>
+<span><i style="background:#e8a33d"></i>고객 신뢰</span>
+</div>
+<p class="small" style="margin-top:10px">한쪽만 지키는 조치는 다른 쪽에서 대가를 치릅니다.</p>
+</div>
+<div class="card">
+<h3>진행 상태</h3>
+<p class="small" id="save-note">진행 상황은 자동 저장되어 새로고침 후에도 이어집니다.</p>
+<div class="btn-row" style="margin-top:14px">
+<button type="button" class="btn btn-ghost" id="btn-reset" style="padding:11px 18px;font-size:.92rem">처음부터 초기화</button>
+</div>
+</div>
+</aside>
+</div>
+<footer class="foot">
+<p class="foot-line">기업·로그·수치는 모두 <b>가상 사례</b>이며, 공격 기법은 방어 개념 수준으로만 서술합니다.</p>
+<p style="margin-top:6px">시스템보안개론 제9장 웹·애플리케이션·데이터베이스 보안 (9.1 ~ 9.6)</p>
+</footer>
+</div>
+<script>
+"use strict";
+var STORAGE_KEY = "syssec-ch9-web-db-sim-v1";
+var START = { sec:72, svc:82, trust:78 };
+var GAUGE_NAMES = { sec:"웹 보안", svc:"매출/서비스 연속성", trust:"고객 신뢰" };
+var STEPS = [
+{
+sec:"9.1", secTitle:"웹 서비스 구조와 신뢰 경계",
+title:"할인율이 브라우저에서 결정되고 있다",
+timeTag:"세일 개시 직후 · 첫 이상 신호",
+situation:[
+"세일이 열리자마자 주문이 폭주합니다. 그런데 결제팀 대시보드에서 이상한 주문이 눈에 띕니다. 쿠폰을 쓰지 않은 계정인데 최종 결제 금액에 40% 할인이 적용된 주문이 몇 건 섞여 있고, 상품 가격 자체가 정가보다 낮게 기록된 주문도 있습니다.",
+"개발팀에 확인하니 할인 계산은 브라우저 화면 코드가 수행하고, 서버는 브라우저가 보내온 최종 금액을 그대로 받아 주문을 확정하는 구조였습니다. 화면에서는 버튼을 숨기고 입력칸을 잠갔으니 안전하다고 생각했다는 답이 돌아옵니다."
+],
+evidence:[
+{tag:"API 호출 로그", level:"warn", title:"주문 확정 API 요청 표본",
+lines:[
+'<span class="t">00:07:12</span> POST /api/orders  <span class="key">amount=59800</span> discount_rate=0     <span class="ok">201</span>',
+'<span class="t">00:07:19</span> POST /api/orders  <span class="key">amount=35880</span> discount_rate=<span class="bad">40</span>    <span class="ok">201</span> <span class="dim">쿠폰 없음</span>',
+'<span class="t">00:07:26</span> POST /api/orders  <span class="key">amount=1200</span>  item_price=<span class="bad">변조 의심</span> <span class="ok">201</span>',
+'<span class="t">00:07:31</span> POST /api/orders  <span class="key">amount=59800</span> discount_rate=0     <span class="ok">201</span>'
+],
+note:"서버는 금액을 <b>다시 계산하지 않고</b> 요청 값을 신뢰해 주문을 확정하고 있습니다."},
+{tag:"구조 점검", level:"info", title:"신뢰 경계 지도",
+lines:[
+'브라우저 ──▶ 웹 서버 ──▶ 애플리케이션 서버 ──▶ DB',
+'<span class="warn">▲ 할인·금액 계산이 이쪽(브라우저)에서 수행됨</span>',
+'<span class="dim">서버 검증: 금액 형식(숫자 여부)만 확인</span>',
+'<span class="dim">쿠폰 보유 여부 대조: 없음</span>'
+],
+note:"브라우저 코드는 사용자가 열어 보고 바꿀 수 있는 영역입니다. <b>신뢰 경계 밖</b>의 값입니다."}
+],
+question:"세일이 한창인 지금, 가장 먼저 적용할 조치는 무엇입니까?",
+choices:[
+{t:"서버가 가격·할인을 다시 계산해 확정하게 바꾼다",
+d:"상품 가격과 쿠폰 보유 여부를 서버 DB 기준으로 재계산하고, 요청 금액과 다르면 주문을 거부·기록한다. 긴급 패치로 배포한다.",
+q:2, fx:[10,-1,2],
+result:"긴급 패치가 배포되자 변조된 금액의 주문은 서버 재계산 단계에서 걸러지기 시작했습니다. 배포 직후 몇 분간 결제 성공률이 소폭 흔들렸지만, 정상 주문은 그대로 통과했고 비정상 할인 주문은 0건으로 떨어졌습니다.",
+why:"클라이언트 측 검증은 사용 편의용일 뿐 보안 통제가 아닙니다. 브라우저에서 온 값은 신뢰 경계를 넘어온 입력이므로, 가격·할인·권한처럼 돈과 권리가 걸린 판단은 반드시 서버가 자기 데이터로 다시 계산해야 합니다(9.1.3)."},
+{t:"화면에서 할인 관련 요소를 더 철저히 숨기고 잠근다",
+d:"개발자 도구로도 값을 바꾸기 어렵게 화면 코드를 난독화하고 입력칸을 비활성화한다.",
+q:0, fx:[-9,2,-5],
+result:"화면은 더 단단해 보였지만, 요청 자체를 직접 만들어 보내는 방식에는 아무 효과가 없었습니다. 비정상 할인 주문은 오히려 조금씩 늘었고, 정산팀이 뒤늦게 손실을 집계하기 시작했습니다.",
+why:"숨김과 난독화는 통제가 아닙니다. 공격자는 화면을 거치지 않고 API 요청을 직접 보낼 수 있습니다. 신뢰 경계 밖(브라우저)에서 만든 값은 서버가 검증하기 전까지 믿어서는 안 됩니다(9.1.1, 9.1.3)."},
+{t:"세일 전체를 즉시 중단하고 점검에 들어간다",
+d:"주문 접수를 전면 중단하고 구조를 고친 뒤 다시 연다.",
+q:1, fx:[8,-16,-6],
+result:"손실은 멈췄지만 세일 첫날 새벽의 매출이 통째로 날아갔고, 접속한 고객들의 불만이 쏟아졌습니다. 문제는 막았으나, 더 작은 범위의 조치로도 막을 수 있었다는 아쉬움이 남습니다.",
+why:"전면 중단은 확실하지만 가장 비싼 선택입니다. 금액 재계산처럼 범위가 좁고 효과가 분명한 서버 측 통제가 가능하다면, 서비스를 유지하면서 그 지점만 닫는 편이 보안과 연속성을 함께 지킵니다(9.1)."},
+{t:"일단 지켜보며 세일이 끝난 뒤 고친다",
+d:"매출이 몰리는 지금은 건드리지 않고, 비정상 주문은 나중에 정산에서 처리한다.",
+q:0, fx:[-12,4,-10],
+result:"새벽이 깊어질수록 비정상 주문이 빠르게 늘었습니다. 소문이 퍼지며 따라 하는 계정까지 생겼고, 이미 확정된 주문을 취소·환불하는 과정에서 고객 신뢰까지 흔들렸습니다.",
+why:"금액 변조는 방치할수록 손실과 모방이 늘어나는 유형입니다. 서버 재계산이라는 명확한 통제가 있는 이상, 미루는 선택은 보안·신뢰 양쪽에서 손해입니다(9.1.3)."}
+],
+control:"서버 측 재계산·재검증 (신뢰 경계)"
+},
+{
+sec:"9.2", secTitle:"쿠키와 세션 보안",
+title:"로그인한 적 없는 기기에서 내 주문이 보인다",
+timeTag:"새벽 1시 무렵 · 고객 문의 접수",
+situation:[
+"고객센터로 \"로그인한 적 없는 기기에서 제 주문 내역이 조회됐다\"는 문의가 잇달아 들어옵니다. 세션 로그를 열어 보니, 로그인 전 발급된 세션 식별자가 로그인 후에도 그대로 유지되고 있었고, 세션 쿠키에는 보호 속성이 빠져 있었습니다.",
+"일부 계정에서는 서로 다른 지역의 접속이 같은 세션으로 번갈아 나타납니다. 세션 식별자가 어딘가에서 새어 나가 재사용되고 있을 가능성을 배제할 수 없습니다."
+],
+evidence:[
+{tag:"세션 점검", level:"alert", title:"세션 쿠키 속성 확인 결과",
+lines:[
+'Set-Cookie: session_id=…; Path=/',
+'<span class="bad">Secure 속성 없음</span>   <span class="dim">암호화되지 않은 연결로도 전송 가능</span>',
+'<span class="bad">HttpOnly 속성 없음</span> <span class="dim">스크립트에서 읽을 수 있음</span>',
+'<span class="bad">SameSite 속성 없음</span> <span class="dim">타 사이트 요청에도 쿠키 동봉</span>',
+'<span class="warn">로그인 후 세션 식별자 재발급: 하지 않음</span>'
+],
+note:"세션 식별자는 그 자체가 <b>로그인 상태의 열쇠</b>입니다. 열쇠를 다루는 규칙이 비어 있습니다."},
+{tag:"세션 로그", level:"warn", title:"동일 세션의 접속 지역 변화",
+lines:[
+'<span class="t">00:41</span> session=…A91  지역=서울   기기=모바일  <span class="ok">정상</span>',
+'<span class="t">00:47</span> session=…A91  지역=<span class="bad">해외</span>   기기=데스크톱 <span class="warn">주문 조회</span>',
+'<span class="t">00:52</span> session=…A91  지역=서울   기기=모바일  <span class="ok">정상</span>',
+'<span class="t">01:03</span> session=…C77  지역=<span class="bad">해외</span>   기기=데스크톱 <span class="warn">배송지 조회</span>'
+],
+note:"같은 세션이 짧은 시간에 <b>물리적으로 오갈 수 없는 지역</b>에서 번갈아 쓰이고 있습니다."}
+],
+question:"세션 문제를 어떻게 조치하겠습니까?",
+choices:[
+{t:"쿠키 보호 속성을 적용하고, 로그인 시 세션을 재발급하며, 이상 세션을 무효화한다",
+d:"Secure·HttpOnly·SameSite를 적용하고 로그인 성공 시 새 세션 식별자를 발급한다. 지역이 급변한 세션은 즉시 만료시키고 해당 계정에 재로그인을 요구한다.",
+q:2, fx:[10,0,3],
+result:"이상 세션이 끊기고, 새로 발급되는 세션부터는 보호 속성이 붙었습니다. 일부 고객이 다시 로그인해야 했지만, 안내 문구를 함께 띄워 혼란은 크지 않았습니다. 해외 지역에서의 동일 세션 사용은 사라졌습니다.",
+why:"세션 보안의 기본은 세 가지입니다. 쿠키 속성으로 식별자가 새거나 악용될 길을 좁히고(Secure·HttpOnly·SameSite), 로그인 같은 권한 상승 시점에 식별자를 교체해 고정 공격을 막고, 이미 의심되는 세션은 서버에서 무효화하는 것입니다(9.2.1, 9.2.2)."},
+{t:"모든 고객을 예고 없이 강제 로그아웃시킨다",
+d:"전체 세션을 한 번에 만료시켜 의심 세션까지 함께 끊는다.",
+q:1, fx:[9,-10,-7],
+result:"의심 세션은 끊겼지만, 결제 중이던 수만 명의 고객도 함께 튕겨 나갔습니다. 장바구니와 결제 흐름이 끊기며 문의가 폭주했고, 정작 쿠키 속성과 재발급 문제는 그대로 남아 재발 가능성이 남았습니다.",
+why:"전체 무효화는 응급 처치로는 쓸 수 있지만, 원인(쿠키 속성·재발급 부재)을 고치지 않으면 같은 일이 반복됩니다. 범위를 이상 세션으로 좁히고 구조를 함께 고치는 편이 낫습니다(9.2.2)."},
+{t:"세션 만료 시간을 길게 늘려 고객 불편을 줄인다",
+d:"재로그인 요구가 늘면 이탈이 커지므로, 세션을 오래 유지해 편의를 지킨다.",
+q:0, fx:[-11,3,-8],
+result:"새어 나간 것으로 의심되는 세션까지 수명이 길어졌습니다. 해외 지역 조회가 이어졌고, 고객 문의는 \"내 정보가 계속 보인다\"는 불안으로 번졌습니다.",
+why:"세션 수명은 편의와 위험의 교환입니다. 탈취가 의심되는 상황에서는 수명을 늘리는 것이 아니라 줄이고 무효화해야 하며, 민감한 작업에는 재인증을 요구하는 설계가 필요합니다(9.2.1)."},
+{t:"비밀번호 변경만 공지하고 세션은 그대로 둔다",
+d:"고객에게 비밀번호를 바꾸라고 안내하면 계정이 보호될 것으로 본다.",
+q:0, fx:[-10,1,-9],
+result:"비밀번호를 바꾼 고객의 기존 세션도 그대로 살아 있어, 의심 세션의 조회가 계속됐습니다. \"바꿨는데도 보인다\"는 문의가 신뢰를 더 크게 깎았습니다.",
+why:"세션 식별자는 비밀번호와 별개의 열쇠입니다. 비밀번호를 바꿔도 이미 발급된 세션을 무효화하지 않으면 그 세션은 계속 유효합니다. 자격 증명 변경 시 기존 세션 폐기가 함께 가야 합니다(9.2.2)."}
+],
+control:"쿠키 속성 · 세션 재발급 · 이상 세션 무효화"
+},
+{
+sec:"9.3", secTitle:"API 보안",
+title:"주문번호를 바꾸면 남의 주문이 열린다",
+timeTag:"새벽 2시 무렵 · API 로그 분석",
+situation:[
+"API 호출 로그를 계정별로 묶어 보니, 특정 계정들이 주문번호를 하나씩 바꿔 가며 주문 상세를 조회하고 있습니다. 대부분은 거부되지만, 일부는 정상 응답(200)으로 남의 주문 내용이 반환되고 있었습니다.",
+"주문 상세 API는 \"로그인했는가\"만 확인하고 \"이 주문이 요청한 사람의 것인가\"는 확인하지 않는 구조였습니다. 인증은 있지만 객체 단위 인가가 빠진 것입니다."
+],
+evidence:[
+{tag:"API 호출 로그", level:"alert", title:"주문 상세 조회 패턴 (단일 계정)",
+lines:[
+'<span class="t">02:11:04</span> GET /api/orders/{번호}  계정=U-8812  <span class="warn">403</span>',
+'<span class="t">02:11:05</span> GET /api/orders/{번호+1} 계정=U-8812  <span class="bad">200 남의 주문 반환</span>',
+'<span class="t">02:11:05</span> GET /api/orders/{번호+2} 계정=U-8812  <span class="bad">200 남의 주문 반환</span>',
+'<span class="t">02:11:06</span> GET /api/orders/{번호+3} 계정=U-8812  <span class="warn">403</span>',
+'<span class="dim">… 10분간 같은 계정에서 1,240회 조회, 200 응답 312건</span>'
+],
+note:"순차 조회 중 일부가 <b>성공</b>하고 있다는 점이 핵심입니다. 거부만 있었다면 시도에 그쳤을 것입니다."},
+{tag:"코드 점검", level:"warn", title:"주문 상세 API의 확인 절차",
+lines:[
+'① 로그인 여부 확인        <span class="ok">있음</span>',
+'② 주문 존재 여부 확인     <span class="ok">있음</span>',
+'③ <span class="bad">주문 소유자 = 요청자 확인  없음</span>',
+'④ 조회 감사 기록          <span class="warn">일부만</span>'
+],
+note:"인증(누구인가)과 인가(이 자원에 접근할 자격이 있는가)는 <b>다른 질문</b>입니다."}
+],
+question:"권한 우회 징후에 어떻게 대응하겠습니까?",
+choices:[
+{t:"모든 객체 조회에 소유자 검증을 서버에서 강제하고, 우회 시도를 감사 기록으로 남긴다",
+d:"주문·배송·쿠폰 등 객체 단위 API마다 요청자와 소유자가 일치할 때만 응답한다. 불일치 요청은 거부하고 패턴을 기록해 계정 제재 근거로 삼는다.",
+q:2, fx:[11,0,3],
+result:"순차 조회는 전부 거부로 바뀌었고, 시도 패턴이 감사 기록에 남아 관련 계정을 특정할 수 있게 됐습니다. 정상 고객의 자기 주문 조회는 영향이 없었습니다.",
+why:"객체 단위 인가 누락은 API 보안의 대표적 결함입니다. 로그인 확인만으로는 부족하고, 자원을 꺼내는 모든 지점에서 \"이 사용자에게 이 객체를 보여줄 자격이 있는가\"를 서버가 확인해야 합니다(9.3.1)."},
+{t:"주문번호를 길고 추측하기 어렵게 바꾼다",
+d:"순차 번호 대신 무작위 식별자를 쓰면 남의 주문을 맞히기 어려워진다.",
+q:1, fx:[4,0,-2],
+result:"순차 조회는 어려워졌지만, 링크 공유나 로그 유출 등으로 식별자를 알게 된 경우에는 여전히 남의 주문이 열렸습니다. 근본 결함인 인가 누락은 남아 있었습니다.",
+why:"추측하기 어려운 식별자는 보조 수단일 뿐 인가를 대신하지 못합니다. 식별자를 아는 것과 접근 자격이 있는 것은 다르므로, 소유자 검증이 본체입니다(9.3.1)."},
+{t:"화면에서 남의 주문으로 가는 버튼과 링크를 숨긴다",
+d:"일반 고객 화면에는 자기 주문만 보이므로, 보이지 않으면 접근도 없을 것으로 본다.",
+q:0, fx:[-12,1,-8],
+result:"화면은 원래 자기 주문만 보여주고 있었습니다. 문제는 화면이 아니라 API였기에, 직접 요청을 보내는 조회는 전혀 줄지 않았습니다.",
+why:"화면 숨김은 인가가 아닙니다. API는 화면 없이도 호출할 수 있으므로, 권한 검사는 반드시 서버의 API 계층에서 이뤄져야 합니다(9.1.3, 9.3.1)."},
+{t:"주문 조회 API를 세일 기간 동안 전면 차단한다",
+d:"조회 기능을 닫으면 유출도 멈춘다. 고객은 배송 문자만으로 확인하게 한다.",
+q:1, fx:[9,-13,-6],
+result:"유출 경로는 닫혔지만, 세일 기간 주문·배송 확인이 막히며 고객 문의와 취소가 늘었습니다. 인가 결함 자체는 고쳐지지 않아 기능을 다시 여는 순간 같은 문제가 돌아옵니다.",
+why:"전면 차단은 시간을 버는 응급 조치일 수 있으나, 객체 단위 인가라는 명확한 수정 지점이 있을 때는 그 수정이 우선입니다. 기능을 닫는 비용과 결함을 고치는 비용을 비교해야 합니다(9.3)."}
+],
+control:"객체 단위 인가 (소유자 검증)"
+},
+{
+sec:"9.3", secTitle:"API 보안 — 요청 제한과 토큰 관리",
+title:"쿠폰 API에 자동화 트래픽이 몰려든다",
+timeTag:"새벽 3시 무렵 · 트래픽 급증",
+situation:[
+"한정 쿠폰 발급 API와 재고 조회 API에 자동화로 보이는 요청이 폭증합니다. 같은 토큰이 초당 수십 회씩 재사용되고, 발급 한도를 우회하려는 시도가 이어지면서 정작 정상 고객의 쿠폰 발급이 실패하기 시작했습니다.",
+"점검해 보니 API 토큰에 만료와 사용 범위 제한이 없고, 계정·토큰 단위의 요청 제한도 걸려 있지 않았습니다. 오래전에 발급된 토큰이 여전히 그대로 통용되고 있습니다."
+],
+evidence:[
+{tag:"API 호출 로그", level:"alert", title:"쿠폰 발급 API 호출 집중도",
+lines:[
+'상위 10개 토큰이 전체 요청의 <span class="bad">61%</span> 차지',
+'토큰 T-…07: 1분간 <span class="bad">2,840회</span> 호출 (정상 평균 6회)',
+'응답 분포: 성공 12% · 한도 초과 <span class="warn">거부 규칙 없음</span>',
+'정상 고객 발급 실패율: <span class="warn">평소 1% → 현재 23%</span>'
+],
+note:"자동화 남용이 <b>정상 고객의 몫</b>까지 빼앗고 있는 상태입니다."},
+{tag:"토큰 점검", level:"warn", title:"API 토큰 관리 현황",
+lines:[
+'토큰 만료 기간:        <span class="bad">없음 (무기한)</span>',
+'토큰 사용 범위(scope): <span class="bad">전체 API 허용</span>',
+'계정·토큰별 요청 제한: <span class="bad">없음</span>',
+'의심 토큰 폐기 절차:   <span class="warn">수동, 담당자 확인 필요</span>'
+],
+note:"한 번 발급된 열쇠가 <b>영원히, 모든 문에</b> 통하는 구조입니다."}
+],
+question:"API 남용을 어떻게 다스리겠습니까?",
+choices:[
+{t:"계정·토큰 단위 요청 제한과 점진적 확인을 적용하고, 의심 토큰을 폐기·교체한다",
+d:"정상 사용량을 넘는 요청은 단계적으로 늦추고 추가 확인을 요구한다. 토큰에는 만료와 최소 범위를 부여하고, 남용 토큰은 즉시 폐기한다.",
+q:2, fx:[9,5,3],
+result:"자동화 요청이 제한에 걸리며 쿠폰 발급이 정상 고객에게 돌아갔습니다. 의심 토큰이 폐기되자 폭주도 잦아들었고, 정상 이용자는 제한을 거의 체감하지 못했습니다.",
+why:"요청 제한은 남용 방어의 핵심이되, 단위가 중요합니다. 전체를 막는 대신 계정·토큰·기능 단위로 제한하고 점진적으로 강도를 높이면 정상 고객을 지키면서 자동화만 비싸게 만들 수 있습니다. 토큰 만료·범위 제한·폐기 절차가 함께 가야 합니다(9.3.2, 9.3.3)."},
+{t:"요청이 많은 IP 대역을 통째로 차단한다",
+d:"폭주의 출발지로 보이는 주소 범위를 넓게 막아 트래픽을 끊는다.",
+q:1, fx:[7,-11,-6],
+result:"폭주는 줄었지만 같은 대역을 쓰는 정상 고객과 제휴사 연동까지 함께 막혔습니다. 우회 경로로 들어오는 요청은 계속됐고, 차단 범위를 넓힐수록 정상 피해가 커졌습니다.",
+why:"IP 단위 차단은 거친 도구입니다. 공유 주소 환경에서는 정상 사용자가 함께 막히고, 주소는 쉽게 바뀝니다. 계정·토큰 단위 제한과 병행하는 보조 수단으로 써야 합니다(9.3.3, 9.4.2)."},
+{t:"모든 고객에게 매번 사람 확인 절차를 거치게 한다",
+d:"쿠폰·조회 등 모든 주요 동작 앞에 확인 단계를 넣어 자동화를 막는다.",
+q:1, fx:[8,-9,-5],
+result:"자동화는 줄었지만 세일 새벽에 모든 고객의 흐름이 끊겼습니다. 결제 직전 이탈이 늘었고, 확인 절차를 통과하는 자동화 시도도 곧 나타났습니다.",
+why:"확인 절차는 위험 신호가 있을 때 선택적으로 거는 것이 효과적입니다. 전원에게 상시 적용하면 보안 이득보다 서비스 손실이 커지고, 우회 연구의 표적만 됩니다(9.4.2)."},
+{t:"서버를 증설해 요청을 전부 받아낸다",
+d:"트래픽을 감당할 수 있게 용량을 늘리면 고객 불만이 사라질 것으로 본다.",
+q:0, fx:[-10,2,-7],
+result:"서버는 버텼지만 한정 쿠폰은 자동화가 먼저 가져갔고, 정상 고객의 실패는 계속됐습니다. 비용만 늘고 남용의 이득 구조는 그대로였습니다.",
+why:"용량 증설은 가용성 대책이지 남용 대책이 아닙니다. 한정 자원을 노리는 자동화는 요청 제한과 인가·한도 검증으로 이득 자체를 없애야 합니다(9.3.3)."}
+],
+control:"요청 제한 · 토큰 만료/범위/폐기"
+},
+{
+sec:"9.4", secTitle:"웹 애플리케이션 방어 장비",
+title:"WAF 경보가 울리지만, 규칙은 탐지 모드다",
+timeTag:"새벽 4시 무렵 · WAF 콘솔 확인",
+situation:[
+"웹 애플리케이션 방화벽(WAF) 콘솔을 열어 보니, 입력값 이상 패턴에 대한 경보가 밤새 쌓여 있었습니다. 그런데 규칙이 \"탐지·기록만\" 모드로 되어 있어 실제로 차단된 요청은 없었습니다.",
+"운영팀은 세일 기간에 차단 규칙을 켜면 정상 고객까지 막히는 오탐이 두려워 미뤄 왔다고 합니다. 경보 중에는 검색·문의 입력란을 노린 것으로 보이는 패턴이 반복되고 있습니다."
+],
+evidence:[
+{tag:"WAF 경보", level:"alert", title:"밤사이 WAF 탐지 현황",
+lines:[
+'입력값 이상 패턴 탐지: <span class="bad">1,930건</span> (차단 <span class="bad">0건</span>)',
+'규칙 모드: <span class="warn">탐지·기록 전용 (차단 꺼짐)</span>',
+'집중 대상: 상품 검색, 문의 작성, 쿠폰 코드 입력',
+'같은 출발지의 반복 탐지: <span class="warn">다수</span>'
+],
+note:"탐지는 하고 있지만 <b>막지는 않는</b> 상태입니다. 경보가 쌓일수록 실제 통과도 쌓입니다."},
+{tag:"운영 메모", level:"info", title:"차단 전환을 미뤄 온 이유",
+lines:[
+'과거 오탐 사례: 상품명에 특수문자가 든 정상 검색이 차단됨',
+'세일 기간 매출 영향 우려로 차단 전환 보류 중',
+'규칙별 오탐률 측정: <span class="warn">하지 않음</span>'
+],
+note:"오탐 우려는 타당합니다. 다만 <b>측정 없이</b> 미루는 것과 단계적으로 켜는 것은 다릅니다."}
+],
+question:"WAF 규칙을 어떻게 적용하겠습니까?",
+choices:[
+{t:"규칙별로 단계 적용한다 — 오탐이 낮은 규칙부터 차단으로 전환하고 결과를 지켜본다",
+d:"탐지 기록으로 오탐 가능성을 먼저 가늠하고, 확실한 패턴부터 차단으로 바꾼다. 정상 요청 차단이 늘면 해당 규칙만 되돌릴 수 있게 모니터링을 붙인다.",
+q:2, fx:[9,2,2],
+result:"이상 패턴 요청이 실제로 차단되기 시작했고, 정상 검색·결제는 영향을 받지 않았습니다. 오탐이 의심되는 규칙 하나는 기록 모드로 되돌려 다듬기로 했습니다.",
+why:"WAF는 애플리케이션 앞단의 가상 패치이자 완충 장치입니다. 규칙별 탐지 기록으로 오탐을 가늠하고 단계적으로 차단으로 전환하면, 매출을 지키면서 방어 효과를 얻을 수 있습니다. 단, WAF가 애플리케이션 자체의 입력 검증·인가를 대신하지는 못합니다(9.4.1)."},
+{t:"모든 규칙을 즉시 가장 강한 차단으로 전환한다",
+d:"경보가 이만큼 쌓였으니 한 번에 전부 막아 버린다.",
+q:1, fx:[10,-12,-6],
+result:"이상 패턴은 막혔지만, 특수문자가 든 상품 검색과 일부 정상 문의까지 차단되며 고객 불만이 터졌습니다. 결국 일부 규칙을 급히 되돌리는 소동이 있었습니다.",
+why:"강한 차단은 오탐 비용을 함께 삽니다. 탐지 기록으로 규칙별 오탐을 확인하고 단계적으로 전환하는 절차가 있어야 세일 기간에도 안전하게 켤 수 있습니다(9.4.1)."},
+{t:"세일이 끝날 때까지 탐지 모드를 유지한다",
+d:"매출이 걸린 기간에는 차단으로 인한 사고를 피하는 것이 우선이다.",
+q:0, fx:[-11,3,-8],
+result:"이상 패턴 요청이 계속 애플리케이션까지 도달했습니다. 뒤 단계에서 확인할 DB 조회 이상과 맞물리며, \"막을 수 있었는데 기록만 했다\"는 기록이 그대로 남았습니다.",
+why:"탐지 전용 모드는 도입 초기 튜닝 단계의 도구입니다. 실제 이상 패턴이 반복되는데도 차단을 미루면, 방어 장비는 경보 수집기로 전락합니다(9.4.1)."},
+{t:"WAF를 끄고 애플리케이션 성능을 확보한다",
+d:"경보 처리와 검사로 인한 지연을 없애 세일 트래픽을 더 받는다.",
+q:0, fx:[-13,2,-9],
+result:"응답 속도는 조금 나아졌지만 이상 패턴을 거를 층이 사라졌습니다. 애플리케이션과 DB가 모든 입력을 그대로 떠안게 됐습니다.",
+why:"심층 방어에서 한 층을 걷어내는 선택은 다른 층의 부담과 위험을 키웁니다. 성능 문제는 규칙 최적화와 엣지 캐시 등으로 풀어야지, 방어 자체를 끄는 것으로 풀 문제가 아닙니다(9.4.1, 9.4.3)."}
+],
+control:"WAF 규칙 단계 적용 · 오탐 모니터링"
+},
+{
+sec:"9.5", secTitle:"데이터베이스 보안",
+title:"앱 계정이 DB 전체를 읽을 수 있다",
+timeTag:"새벽 5시 무렵 · DB 감사 로그 확인",
+situation:[
+"DB 감사 로그에서 대량 조회 흔적이 발견됩니다. 애플리케이션이 쓰는 DB 계정 하나로 짧은 시간에 회원·주문 테이블의 많은 행이 읽혔고, 평소 조회량과 비교하면 수십 배에 달합니다.",
+"권한을 확인하니 애플리케이션 계정에 전체 테이블 읽기뿐 아니라 수정·삭제 권한까지 부여되어 있었습니다. 개발 편의로 넓게 열어 둔 권한이 그대로 운영에 올라온 것입니다."
+],
+evidence:[
+{tag:"DB 감사 로그", level:"alert", title:"대량 조회 흔적",
+lines:[
+'<span class="t">04:52~05:07</span> 계정=app_service  회원 테이블 조회 <span class="bad">약 48,000행</span>',
+'<span class="t">04:52~05:07</span> 계정=app_service  주문 테이블 조회 <span class="bad">약 31,000행</span>',
+'평소 같은 시간대 조회량: <span class="dim">약 900행</span>',
+'조회 시작 지점: <span class="warn">검색 API 경유로 추정</span>'
+],
+note:"정상 업무량으로는 설명되지 않는 <b>대량 읽기</b>가 이미 일어났습니다."},
+{tag:"권한 점검", level:"warn", title:"애플리케이션 DB 계정 권한",
+lines:[
+'app_service 권한: <span class="bad">전체 테이블 읽기·수정·삭제</span>',
+'기능별 계정 분리: <span class="bad">없음 (단일 계정 공용)</span>',
+'대량 조회 경보 기준: <span class="warn">없음</span>',
+'감사 로그 보관: <span class="ok">있음 (이번 확인의 근거)</span>'
+],
+note:"애플리케이션의 어느 구멍으로 들어와도 <b>DB 전체</b>가 열리는 구조입니다."}
+],
+question:"DB 접근 통제를 어떻게 손보겠습니까?",
+choices:[
+{t:"기능별 최소 권한으로 계정을 나누고, 대량 조회에 제한과 경보를 건다",
+d:"조회 전용 기능은 읽기 전용 계정으로, 필요한 테이블·열만 허용한다. 비정상 대량 조회는 제한하고 즉시 경보를 울린다. 감사 로그는 계속 남긴다.",
+q:2, fx:[11,-1,3],
+result:"검색 기능의 계정은 필요한 범위만 읽을 수 있게 됐고, 대량 조회 시도는 제한과 경보에 걸리기 시작했습니다. 이미 읽힌 범위는 감사 로그로 확정 작업을 이어갈 수 있었습니다.",
+why:"DB 계정 최소 권한은 애플리케이션 침해가 전체 데이터 유출로 번지는 것을 막는 마지막 방벽입니다. 기능별 계정 분리, 필요한 테이블·열만 허용, 대량 조회 제한과 감사 기록이 한 묶음입니다(9.5.1, 9.5.3)."},
+{t:"DB를 전면 중단하고 권한을 처음부터 다시 설계한다",
+d:"서비스를 멈춘 상태에서 계정 체계를 새로 짜고 다시 연다.",
+q:1, fx:[10,-17,-7],
+result:"위험은 멈췄지만 세일 매출과 주문 처리가 함께 멈췄습니다. 권한 재설계 자체는 옳은 방향이었으나, 단계적 축소로도 같은 효과를 낼 수 있었습니다.",
+why:"전면 중단은 확실하지만 비쌉니다. 권한 축소는 기능별로 단계 적용이 가능하므로, 서비스를 유지하면서 위험 범위를 좁히는 순서가 보통 더 낫습니다(9.5.1)."},
+{t:"DB 계정 비밀번호만 교체하고 권한은 그대로 둔다",
+d:"자격 증명을 바꾸면 외부에서 들어오는 길을 끊을 수 있다고 본다.",
+q:0, fx:[-9,1,-6],
+result:"비밀번호는 바뀌었지만, 애플리케이션의 입력 처리 구멍을 경유하는 조회는 여전히 넓은 권한으로 실행됐습니다. 대량 조회가 재개될 조건이 그대로였습니다.",
+why:"문제는 비밀번호가 아니라 권한의 넓이입니다. 애플리케이션을 경유하는 공격은 애플리케이션 계정의 권한으로 실행되므로, 최소 권한 축소가 본체입니다(9.5.1)."},
+{t:"감사 로그 기록을 꺼서 성능과 저장 공간을 확보한다",
+d:"대량 조회 기록이 쌓이는 부담을 줄이고 조회 속도를 높인다.",
+q:0, fx:[-12,2,-10],
+result:"이후 조회 흔적을 확인할 근거가 사라졌습니다. 유출 범위를 확정할 수 없게 되며, 고객 안내와 신고 판단까지 모두 어려워졌습니다.",
+why:"감사 로그는 사고 범위 확정의 유일한 근거입니다. 기록을 끄는 것은 눈을 감는 것과 같아, 보안과 신뢰 모두에서 가장 비싼 선택이 됩니다(9.5.3)."}
+],
+control:"DB 최소 권한 · 계정 분리 · 감사 로그"
+},
+{
+sec:"9.5 · 9.6", secTitle:"입력 처리와 민감정보 노출 최소화",
+title:"검색 응답에 필요 이상의 개인정보가 실려 있다",
+timeTag:"오전 · 입력 처리와 응답 점검",
+situation:[
+"대량 조회의 출발점으로 지목된 검색 API를 점검합니다. 입력값이 질의 구조와 분리되지 않은 채 처리되는 구간이 남아 있어, 입력이 데이터베이스 질의의 의미까지 바꿀 수 있는 상태였습니다. (이 시뮬레이션에서는 공격 방법을 다루지 않고 방어 관점만 봅니다.)",
+"동시에 API 응답을 보니, 화면에 필요 없는 전화번호·상세 주소·생년월일까지 그대로 실려 나가고 있었습니다. 프런트 화면에서만 가려 보여줄 뿐, 응답 데이터 자체에는 전부 들어 있었습니다."
+],
+evidence:[
+{tag:"코드 점검", level:"alert", title:"검색 API 입력 처리 방식",
+lines:[
+'입력값을 질의 문자열에 <span class="bad">직접 이어 붙이는 구간</span> 발견',
+'파라미터화 쿼리 적용: <span class="warn">일부 API만</span>',
+'입력 길이·형식 검증: <span class="warn">화면에서만 수행</span>',
+'오류 응답: <span class="bad">내부 구조가 드러나는 상세 메시지 반환</span>'
+],
+note:"입력값이 <b>값</b>으로만 취급되지 않으면, 질의의 구조까지 흔들릴 수 있습니다."},
+{tag:"응답 점검", level:"warn", title:"주문·회원 API 응답 필드",
+lines:[
+'화면에 표시: 이름, 주문 상태, 배송 단계',
+'응답에 함께 포함: <span class="bad">전화번호 전체, 상세 주소, 생년월일</span>',
+'마스킹 적용 위치: <span class="warn">화면 표시 단계에서만</span>',
+'결제 관련 식별자: <span class="ok">토큰화되어 원본 없음</span>'
+],
+note:"화면에서 가려도 <b>응답 데이터에 실린 정보</b>는 그대로 나간 것입니다."}
+],
+question:"입력 처리와 정보 노출을 어떻게 고치겠습니까?",
+choices:[
+{t:"파라미터화 쿼리로 전환하고, 응답 필드를 최소화해 서버에서 마스킹한다",
+d:"모든 입력은 질의 구조와 분리된 값으로 전달한다. 응답에는 화면에 필요한 필드만 담고, 민감정보는 서버 단계에서 마스킹·토큰화한다. 오류 메시지는 일반적인 문구로 바꾼다.",
+q:2, fx:[11,-1,4],
+result:"검색 API의 입력 처리 구간이 안전한 방식으로 교체됐고, 응답에서 불필요한 개인정보가 빠졌습니다. 화면 기능은 그대로였고, 이후 같은 방식의 대량 조회 시도는 질의 구조를 바꾸지 못했습니다.",
+why:"인젝션 방어의 정석은 입력값을 질의 구조와 분리하는 파라미터화 쿼리입니다. 여기에 응답 필드 최소화와 서버 측 마스킹을 더하면, 설령 조회가 이뤄져도 나가는 정보의 양과 민감도가 함께 줄어듭니다(9.5.2, 9.6.2)."},
+{t:"입력 길이 제한과 금지 문자 목록만 추가한다",
+d:"특수문자를 막는 목록을 만들어 입력 단계에서 걸러낸다.",
+q:1, fx:[5,0,-2],
+result:"일부 시도는 걸러졌지만, 목록에 없는 우회 방식이 계속 발견됐고 정상 상품명 검색까지 막히는 부작용도 생겼습니다. 근본 구조는 그대로였습니다.",
+why:"금지 목록 방식은 우회와 오탐을 함께 안고 갑니다. 입력값을 값으로만 취급하는 파라미터화가 구조적 해법이며, 길이·형식 검증은 보조 수단입니다(9.5.2)."},
+{t:"화면 마스킹을 더 강하게 하고 응답은 그대로 둔다",
+d:"고객 눈에 보이지 않으면 유출이 아니라고 보고 표시 단계만 손본다.",
+q:0, fx:[-11,1,-9],
+result:"화면은 더 가려졌지만 API 응답에는 여전히 전화번호와 주소가 실려 나갔습니다. 응답을 직접 확인하는 쪽에서는 아무것도 달라지지 않았습니다.",
+why:"마스킹은 데이터가 나가는 지점, 즉 서버 응답 단계에서 해야 합니다. 화면 표시는 신뢰 경계 밖이라 보호 수단이 될 수 없습니다(9.1.3, 9.6.2)."},
+{t:"상세 오류 메시지를 유지해 개발 편의를 지킨다",
+d:"오류 원인을 빨리 찾기 위해 내부 구조가 드러나는 메시지를 계속 반환한다.",
+q:0, fx:[-8,1,-5],
+result:"오류 응답이 내부 구조를 알려 주는 단서로 계속 쓰였습니다. 점검 과정에서 확인된 취약 구간을 찾는 데 이 단서가 활용된 정황도 보였습니다.",
+why:"상세 오류는 개발 환경의 도구입니다. 운영 환경에서는 일반적인 오류 문구만 반환하고, 상세 내용은 내부 로그에만 남겨야 합니다(9.5, 9.6.3)."}
+],
+control:"파라미터화 쿼리 · 응답 최소화 · 서버 마스킹"
+},
+{
+sec:"9.6", secTitle:"민감정보 보호와 유출 범위 판단",
+title:"어디까지 나갔는가 — 범위 확정과 고객 안내",
+timeTag:"오후 · 사고 범위 확정 회의",
+situation:[
+"감사 로그와 API 기록을 맞춰 보니, 대량 조회로 읽힌 회원·주문 정보의 범위가 대략 확정됐습니다. 결제 정보는 토큰화되어 원본이 없었고, 비밀번호는 해시로 저장되어 조회 대상에 포함되지 않았습니다.",
+"다만 개발·테스트 환경에 운영 데이터 복사본이 남아 있는지도 확인이 필요합니다. 경영진은 \"고객에게 어디까지, 언제 알릴 것인가\"를 묻고 있고, 확인되지 않은 내용을 섣불리 말하는 것도, 확인된 사실을 미루는 것도 위험합니다."
+],
+evidence:[
+{tag:"범위 확정 자료", level:"info", title:"로그 대조 결과 요약",
+lines:[
+'조회 확인: 회원 이름·연락처·주소 일부, 주문 내역',
+'조회 없음: <span class="ok">결제 원본 정보 (토큰화)</span>, <span class="ok">비밀번호 원본 (해시 저장)</span>',
+'영향 계정 수: 감사 로그 기준 <span class="warn">확정 작업 마무리 단계</span>',
+'개발·테스트 환경 운영 데이터 복사본: <span class="warn">존재 여부 점검 중</span>'
+],
+note:"무엇이 나갔고 무엇이 나가지 않았는지를 <b>근거로 말할 수 있는</b> 상태에 가까워졌습니다."},
+{tag:"판단 재료", level:"warn", title:"안내 시점에 대한 고려 사항",
+lines:[
+'확인된 사실과 미확인 사항을 구분해 말할 수 있는가',
+'영향 고객이 스스로 취할 조치(비밀번호 변경 등)가 있는가',
+'관계 기관 신고·통지 절차의 요건에 해당하는가',
+'재발 방지 조치를 함께 제시할 수 있는가'
+],
+note:"안내는 <b>정확성</b>과 <b>신속성</b>을 함께 요구합니다. 둘 중 하나만으로는 부족합니다."}
+],
+question:"유출 범위 판단과 고객 안내를 어떻게 하겠습니까?",
+choices:[
+{t:"근거로 확정된 범위만 정확히 알리고, 영향 고객 조치와 신고 절차를 함께 진행한다",
+d:"나간 정보와 나가지 않은 정보를 구분해 안내하고, 영향 고객에게는 비밀번호 변경 등 구체적 조치를 제시한다. 신고·통지 요건을 확인해 절차를 밟고, 개발 환경 복사본 점검과 재발 방지 대책을 병행한다.",
+q:2, fx:[6,0,9],
+result:"안내문이 나간 뒤 고객 문의는 있었지만, \"무엇이 나갔고 무엇을 하면 되는지\"가 분명해 혼란이 번지지 않았습니다. 확정되지 않은 부분은 확인 중이라고 밝힌 점이 오히려 신뢰를 지켰습니다.",
+why:"유출 대응의 핵심은 증거 기반 범위 확정입니다. 감사 로그로 확인된 사실만 정확히 알리고, 고객이 취할 조치와 재발 방지 대책을 함께 제시하며, 신고·통지 절차를 확인하는 것이 신뢰를 지키는 길입니다(9.6.1, 9.6.3)."},
+{t:"범위가 완전히 확정될 때까지 아무것도 알리지 않는다",
+d:"틀린 안내를 피하기 위해 모든 확인이 끝난 뒤 한 번에 발표한다.",
+q:1, fx:[3,-1,-9],
+result:"확정 작업이 길어지는 사이 소문이 먼저 퍼졌습니다. 뒤늦은 안내는 정확했지만, \"왜 이제야 알리느냐\"는 불신이 안내 내용보다 크게 번졌습니다.",
+why:"정확성은 중요하지만 무기한 침묵은 그 자체로 신뢰를 깎습니다. 확인된 사실과 확인 중인 사항을 구분해 단계적으로 알리는 방식이 정확성과 신속성을 함께 잡습니다(9.6)."},
+{t:"최악을 가정해 전체 고객 정보가 유출됐다고 발표한다",
+d:"과소 발표의 위험을 피하기 위해 가장 넓은 범위로 알린다.",
+q:1, fx:[2,-6,-8],
+result:"실제로는 나가지 않은 결제 정보까지 유출된 것으로 알려지며 불필요한 공포와 카드 재발급 소동이 일었습니다. 나중에 정정했지만 첫 발표의 인상이 남았습니다.",
+why:"과대 발표도 과소 발표만큼 신뢰를 해칩니다. 토큰화·해시처럼 나가지 않았음을 근거로 말할 수 있는 부분은 구분해야 하며, 범위 판단은 로그 증거에 기반해야 합니다(9.6.1, 9.6.2)."},
+{t:"조용히 조치만 하고 고객 안내는 하지 않는다",
+d:"이미 막았으니 알리지 않는 편이 매출과 평판에 낫다고 판단한다.",
+q:0, fx:[-6,2,-16],
+result:"며칠 뒤 외부에서 관련 정황이 알려지며 \"알고도 숨겼다\"는 비판이 터졌습니다. 기술 조치의 성과까지 묻혔고, 신고 절차를 밟지 않은 점도 문제가 됐습니다.",
+why:"개인정보 유출은 기술 사고인 동시에 신뢰와 법적 의무의 문제입니다. 확인된 유출을 숨기는 선택은 단기 매출과 맞바꾼 장기 신뢰 손실이며, 통지·신고 의무 검토를 피할 수 없습니다(9.6.3)."}
+],
+control:"증거 기반 범위 확정 · 통지/신고 · 재발 방지"
+}
+];
+var LESSONS = [
+{no:"교훈 01 · 9.1", title:"브라우저에서 온 값은 믿지 않는다",
+body:"가격·할인·권한 판단은 서버가 다시 계산해야 합니다. 화면 숨김은 보안 통제가 아닙니다."},
+{no:"교훈 02 · 9.2", title:"세션은 비밀번호와 별개의 열쇠다",
+body:"쿠키 속성, 로그인 시 재발급, 의심 세션 무효화가 한 묶음입니다."},
+{no:"교훈 03 · 9.3", title:"인증과 인가는 다른 질문이다",
+body:"\"로그인했는가\"만으로는 부족합니다. 객체를 꺼내는 모든 API에서 \"이 사용자에게 이 객체를 보여줄 자격이 있는가\"를 확인하고, 요청 제한과 토큰 만료·범위·폐기로 남용의 이득을 없애야 합니다."},
+{no:"교훈 04 · 9.4", title:"WAF는 완충 장치이지 본체가 아니다",
+body:"규칙별 단계 전환으로 매출을 지키며 막되, 입력 검증·인가를 대신하지는 못합니다."},
+{no:"교훈 05 · 9.5", title:"DB 권한의 넓이가 피해의 넓이다",
+body:"기능별 최소 권한, 대량 조회 제한, 감사 로그가 마지막 방벽이자 범위 확정의 근거입니다."},
+{no:"교훈 06 · 9.6", title:"나가는 정보를 줄이고, 나간 범위는 근거로 말한다",
+body:"응답 필드 최소화와 서버 측 마스킹·토큰화는 피해 자체를 줄입니다. 사고 후에는 로그 증거로 확정된 범위만 정확히 알리고, 고객 조치와 신고 절차를 함께 제시해야 신뢰를 지킵니다."}
+];
+var state = loadState() || freshState();
+function freshState(){
+return { phase:"brief", step:0, gauges:{sec:START.sec,svc:START.svc,trust:START.trust},
+answers:[], history:[{sec:START.sec,svc:START.svc,trust:START.trust}], lastFx:null };
+}
+function loadState(){
+try{
+var raw = localStorage.getItem(STORAGE_KEY);
+if(!raw) return null;
+var s = JSON.parse(raw);
+if(!s || typeof s.step!=="number" || !s.gauges || !Array.isArray(s.answers)) return null;
+if(s.step<0 || s.step>=STEPS.length) { if(s.phase!=="done") return null; }
+return s;
+}catch(e){ return null; }
+}
+function saveState(){
+try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+function clamp(v){ return Math.max(0, Math.min(100, Math.round(v))); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+var mainEl = document.getElementById("main");
+function renderAll(){
+renderGauges(state.lastFx);
+renderProgress();
+renderTimeline();
+renderSpark();
+if(state.phase==="brief") renderBrief();
+else if(state.phase==="done") renderDebrief();
+else renderStep();
+saveState();
+}
+function gaugeNote(v, kind){
+if(v>=80) return kind==="sec" ? "통제가 잘 작동하고 있습니다" : kind==="svc" ? "정상 고객 흐름이 원활합니다" : "고객이 안심할 수 있는 상태입니다";
+if(v>=60) return kind==="sec" ? "주의가 필요한 지점이 있습니다" : kind==="svc" ? "일부 고객이 불편을 겪고 있습니다" : "불안 문의가 늘 수 있는 상태입니다";
+if(v>=40) return kind==="sec" ? "위험 신호가 누적되고 있습니다" : kind==="svc" ? "매출·이용에 눈에 띄는 타격이 있습니다" : "신뢰 회복 조치가 시급합니다";
+return kind==="sec" ? "심각한 상태입니다. 즉시 조치가 필요합니다" : kind==="svc" ? "서비스 연속성이 위협받고 있습니다" : "신뢰가 크게 무너진 상태입니다";
+}
+function renderGauges(fx){
+["sec","svc","trust"].forEach(function(k){
+var v = state.gauges[k];
+document.getElementById("val-"+k).textContent = v;
+var fill = document.getElementById("fill-"+k);
+fill.style.width = v + "%";
+fill.classList.toggle("danger", v<40);
+document.getElementById("note-"+k).textContent = gaugeNote(v,k);
+var d = document.getElementById("delta-"+k);
+if(fx && typeof fx[k]==="number" && fx[k]!==0){
+d.textContent = (fx[k]>0?"+":"") + fx[k];
+d.className = "g-delta " + (fx[k]>0 ? "delta-up" : "delta-down");
+}else{
+d.textContent = ""; d.className = "g-delta";
+}
+});
+}
+function renderProgress(){
+var label = document.getElementById("progress-label");
+var fill = document.getElementById("progress-fill");
+var bar = document.getElementById("progress-bar");
+var pct, text;
+if(state.phase==="brief"){ pct=0; text="브리핑"; }
+else if(state.phase==="done"){ pct=100; text="디브리핑 · 완료"; }
+else{
+var done = state.answers.length;
+pct = Math.round(done/STEPS.length*100);
+text = "단계 " + (state.step+1) + " / " + STEPS.length + " — " + STEPS[state.step].title;
+}
+label.textContent = text;
+fill.style.width = pct + "%";
+bar.setAttribute("aria-valuenow", pct);
+}
+function renderTimeline(){
+var tl = document.getElementById("timeline");
+var html = "";
+STEPS.forEach(function(s,i){
+var a = state.answers[i];
+var cls = "", sub = "";
+if(a){
+cls = a.q===2 ? "done-best" : a.q===1 ? "done-ok" : "done-bad";
+sub = a.q===2 ? "최적 판단" : a.q===1 ? "부분 대응" : "악화 — 회복 필요";
+}else if(state.phase==="play" && i===state.step){
+cls = "now"; sub = "판단 중";
+}else{
+cls = "pending"; sub = "대기";
+}
+html += '<li class="'+cls+'"><span class="tl-dot"></span>'
++ '<span class="tl-sec">'+esc(s.sec)+' · '+esc(s.timeTag)+'</span>'
++ '<span class="tl-title">'+esc(s.title)+'</span>'
++ '<span>'+sub+'</span></li>';
+});
+tl.innerHTML = html;
+}
+function renderSpark(){
+var h = state.history;
+var W=260,H=92,P=10;
+function pts(k){
+if(h.length===1) return P+","+(H-P-(h[0][k]/100)*(H-2*P))+" "+(W-P)+","+(H-P-(h[0][k]/100)*(H-2*P));
+return h.map(function(g,i){
+var x = P + (i/(STEPS.length))*(W-2*P);
+var y = H-P-(g[k]/100)*(H-2*P);
+return x.toFixed(1)+","+y.toFixed(1);
+}).join(" ");
+}
+var grid = [25,50,75].map(function(v){
+var y = H-P-(v/100)*(H-2*P);
+return '<line x1="'+P+'" y1="'+y+'" x2="'+(W-P)+'" y2="'+y+'" stroke="#e2e9f0" stroke-width="1"/>'
++ '<text x="'+(W-P+2)+'" y="'+(y+3)+'" font-size="8" fill="#93a3b3"></text>';
+}).join("");
+function dots(k,color){
+return h.map(function(g,i){
+var x = P + (i/(STEPS.length))*(W-2*P);
+var y = H-P-(g[k]/100)*(H-2*P);
+return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3" fill="'+color+'"/>';
+}).join("");
+}
+document.getElementById("spark").innerHTML =
+'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="단계별 게이지 추이 그래프">'
++ grid
++ '<polyline points="'+pts("trust")+'" fill="none" stroke="#e8a33d" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
++ '<polyline points="'+pts("svc")+'" fill="none" stroke="#3d6fb4" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
++ '<polyline points="'+pts("sec")+'" fill="none" stroke="#0e7c66" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
++ dots("sec","#0e7c66")+dots("svc","#3d6fb4")+dots("trust","#e8a33d")
++ '</svg>';
+}
+function archSVG(){
+return '<figure class="arch"><svg viewBox="0 0 720 190" role="img" aria-label="웹 서비스 구조와 신뢰 경계 그림">'
++ '<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6a7a"/></marker></defs>'
++ '<rect x="8" y="34" width="196" height="118" rx="14" fill="#fdf1dc" stroke="#e8a33d" stroke-width="1.6" stroke-dasharray="6 4"/>'
++ '<text x="106" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="#9a6a14">신뢰 경계 밖</text>'
++ '<rect x="28" y="62" width="156" height="62" rx="11" fill="#fff" stroke="#d8e0e8"/>'
++ '<text x="106" y="88" text-anchor="middle" font-size="15" font-weight="800" fill="#1c2430">브라우저</text>'
++ '<text x="106" y="109" text-anchor="middle" font-size="11.5" fill="#5b6a7a">화면 코드 · 쿠키 · 요청</text>'
++ '<rect x="238" y="20" width="474" height="150" rx="14" fill="#e2f3ee" stroke="#0e7c66" stroke-width="1.6"/>'
++ '<text x="475" y="14" text-anchor="middle" font-size="13" font-weight="700" fill="#0e7c66">신뢰 경계 안 — 서버가 검증·결정해야 하는 영역</text>'
++ '<rect x="258" y="62" width="128" height="62" rx="11" fill="#fff" stroke="#bfe3d8"/>'
++ '<text x="322" y="88" text-anchor="middle" font-size="14" font-weight="800" fill="#1c2430">웹 서버 · WAF</text>'
++ '<text x="322" y="109" text-anchor="middle" font-size="11.5" fill="#5b6a7a">엣지 방어 · 규칙</text>'
++ '<rect x="418" y="62" width="140" height="62" rx="11" fill="#fff" stroke="#bfe3d8"/>'
++ '<text x="488" y="88" text-anchor="middle" font-size="14" font-weight="800" fill="#1c2430">애플리케이션 · API</text>'
++ '<text x="488" y="109" text-anchor="middle" font-size="11.5" fill="#5b6a7a">인증 · 인가 · 재계산</text>'
++ '<rect x="590" y="62" width="104" height="62" rx="11" fill="#1c2430"/>'
++ '<text x="642" y="88" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">데이터베이스</text>'
++ '<text x="642" y="109" text-anchor="middle" font-size="11.5" fill="#aebfd0">최소 권한 · 감사</text>'
++ '<line x1="188" y1="93" x2="252" y2="93" stroke="#5b6a7a" stroke-width="2" marker-end="url(#arr)"/>'
++ '<line x1="390" y1="93" x2="412" y2="93" stroke="#5b6a7a" stroke-width="2" marker-end="url(#arr)"/>'
++ '<line x1="562" y1="93" x2="584" y2="93" stroke="#5b6a7a" stroke-width="2" marker-end="url(#arr)"/>'
++ '<text x="220" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="#d95f4b">검증 지점</text>'
++ '</svg><figcaption>요청이 신뢰 경계를 넘으면 서버가 모든 값을 다시 확인해야 합니다.</figcaption></figure>';
+}
+function renderBrief(){
+var resumed = state.answers.length>0;
+mainEl.innerHTML =
+(resumed ? '<div class="resume-banner"><span><b>이어서 진행할 수 있습니다.</b> 단계 '+(state.answers.length)+'개까지의 판단이 저장되어 있습니다.</span><span class="spacer"></span>'
++ '<button type="button" class="btn btn-primary" id="btn-resume" style="padding:11px 20px">이어서 진행</button></div>' : "")
++ '<section class="role-strip">'
++   '<div class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>'
++   '<div><h2>당신은 별빛마켓의 웹 보안 담당자입니다</h2>'
++   '<p>가상 이커머스 <b>별빛마켓</b>의 대규모 세일 첫날 새벽, 주문은 폭주하는데 API 로그와 DB 감사 로그에서는 이상 패턴이 번지고 있습니다. 경영진의 요구는 하나입니다. <b>"세일은 멈추지 말고, 고객 데이터는 지켜라."</b> 여덟 번의 판단이 그 요구를 얼마나 지킬 수 있는지를 결정합니다.</p></div>'
++ '</section>'
++ '<section class="card">'
++   '<span class="kicker">브리핑 · 사건 개요</span>'
++   '<h2>무슨 일이 벌어지고 있는가</h2>'
++   '<p class="lead">할인 금액 변조, 남의 주문 조회, 쿠폰 자동화 요청, 차단되지 않은 WAF 경보, DB 대량 조회까지 — 신호들은 <b>신뢰 경계의 여러 지점이 동시에 느슨해진 구조</b>를 가리킵니다.</p>'
++   archSVG()
++   '<div class="grid3">'
++     '<div class="info-box emerald"><h4>지켜야 할 것 ① 웹 보안</h4><p>인증·인가·API·DB 통제가 실제로 작동하는 정도입니다. 구멍을 막을수록 오르고, 방치하거나 겉만 손보면 떨어집니다.</p></div>'
++     '<div class="info-box blue"><h4>지켜야 할 것 ② 매출 / 서비스 연속성</h4><p>세일 매출과 정상 고객의 이용 흐름입니다. 전면 중단·과잉 차단은 보안을 올려도 이 게이지를 크게 깎습니다.</p></div>'
++     '<div class="info-box amber"><h4>지켜야 할 것 ③ 고객 신뢰</h4><p>개인정보가 안전하다는 믿음과, 사고를 대하는 태도에 대한 평가입니다. 숨기거나 과장하면 가장 늦게, 가장 크게 무너집니다.</p></div>'
++   '</div>'
++   '<h3>진행 방식</h3>'
++   '<div class="grid2">'
++     '<div class="info-box"><h4>증거를 읽고 판단합니다</h4><ul>'
++       '<li>각 단계마다 API 호출 로그, WAF 경보, DB 감사 로그 같은 증거 카드가 제시됩니다.</li>'
++       '<li>선택지는 4개이며, 고르는 즉시 결과와 해설, 게이지 변화가 표시됩니다.</li>'
++       '<li>숫자 키 <b>1~4</b>로도 선택할 수 있습니다.</li></ul></div>'
++     '<div class="info-box"><h4>실수는 회복할 수 있습니다</h4><ul>'
++       '<li>잘못된 선택은 상황을 악화시키지만, 다음 단계의 올바른 판단으로 게이지를 되돌릴 수 있습니다.</li>'
++       '<li>마지막에는 등급과 함께 판단 복기, 절 대응표, 핵심 교훈이 정리됩니다.</li>'
++       '<li>진행 상황은 자동 저장되며, 언제든 초기화할 수 있습니다.</li></ul></div>'
++   '</div>'
++   '<div class="alert-strip amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4L2.5 20h19z" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.4v.1"/></svg>'
++     '<div><b>판단의 원칙</b>가장 강한 조치가 항상 최선은 아닙니다. 범위를 좁혀 정확히 막는 조치, 정상 고객을 함께 지키는 조치, 근거를 남기는 조치가 세 게이지를 함께 지킵니다.</div></div>'
++   '<h3>오늘 밤 마주칠 판단 지점</h3>'
++   '<div class="table-scroll"><table class="map"><thead><tr><th>단계</th><th>상황</th><th>대응 절</th></tr></thead><tbody>'
++   STEPS.map(function(s,i){
+return '<tr><td><b>'+(i+1)+'단계</b></td><td>'+esc(s.title)+'</td><td class="sec-no">'+esc(s.sec)+'</td></tr>';
+}).join("")
++   '</tbody></table></div>'
++   '<div class="btn-row"><button type="button" class="btn btn-primary" id="btn-start">세일 새벽 대응 시작하기 →</button></div>'
++ '</section>';
+var startBtn = document.getElementById("btn-start");
+startBtn.addEventListener("click", function(){
+state.phase = "play"; state.step = 0; state.lastFx = null;
+renderAll(); window.scrollTo({top:0,behavior:"smooth"});
+});
+var resumeBtn = document.getElementById("btn-resume");
+if(resumeBtn) resumeBtn.addEventListener("click", function(){
+state.phase = state.answers.length>=STEPS.length ? "done" : "play";
+state.step = Math.min(state.answers.length, STEPS.length-1);
+renderAll(); window.scrollTo({top:0,behavior:"smooth"});
+});
+}
+function evidenceHTML(ev){
+var levelCls = ev.level==="alert" ? "alert" : ev.level==="warn" ? "warn" : "info";
+return '<div class="evidence">'
++ '<div class="ev-head"><span>'+esc(ev.title)+'</span><span class="ev-tag '+levelCls+'">'+esc(ev.tag)+'</span></div>'
++ '<div class="ev-body">' + ev.lines.map(function(l){ return '<div class="ln">'+l+'</div>'; }).join("") + '</div>'
++ '<div class="ev-note">'+ev.note+'</div>'
++ '</div>';
+}
+function renderStep(){
+var s = STEPS[state.step];
+var answered = state.answers[state.step];
+var html = '<section class="card">'
++ '<span class="kicker">단계 '+(state.step+1)+' / '+STEPS.length+' · '+esc(s.timeTag)+'</span> '
++ '<span class="sec-chip emerald">'+esc(s.sec)+' '+esc(s.secTitle)+'</span>'
++ '<h2 style="margin-top:10px">'+esc(s.title)+'</h2>'
++ s.situation.map(function(p){ return '<p>'+p+'</p>'; }).join("")
++ '<div class="evidence-grid">' + s.evidence.map(evidenceHTML).join("") + '</div>'
++ '<h3>'+esc(s.question)+'</h3>'
++ '<div class="choices" role="group" aria-label="선택지">'
++ s.choices.map(function(c,i){
+var cls = "choice", verdict = "";
+if(answered){
+if(answered.choice===i){
+cls += c.q===2 ? " picked-best" : c.q===1 ? " picked-ok" : " picked-bad";
+verdict = c.q===2 ? "✓ 최적 판단 — 핵심 통제를 정확히 짚었습니다"
+: c.q===1 ? "△ 부분 대응 — 방향은 있으나 대가가 큽니다"
+: "✕ 악화 — 상황이 더 나빠졌습니다. 다음 단계에서 회복하십시오";
+}else if(c.q===2){
+cls += " reveal-best";
+verdict = "◎ 이 선택이 최적 판단이었습니다";
+}
+}
+return '<button type="button" class="'+cls+'" data-choice="'+i+'" '+(answered?"disabled":"")+' aria-label="선택지 '+(i+1)+'">'
++ '<span class="c-num">'+(i+1)+'</span>'
++ '<span class="c-body"><span class="c-title">'+esc(c.t)+'</span>'
++ '<span class="c-desc" style="display:block">'+esc(c.d)+'</span>'
++ (verdict ? '<span class="c-verdict">'+verdict+'</span>' : "")
++ '</span><span class="c-key">'+(i+1)+'</span></button>';
+}).join("")
++ '</div>';
+if(answered){
+var c = s.choices[answered.choice];
+var kind = c.q===2 ? "best" : c.q===1 ? "ok" : "bad";
+var head = c.q===2 ? "결과 — 구멍이 닫히고 있습니다" : c.q===1 ? "결과 — 막았지만 대가가 따릅니다" : "결과 — 상황이 악화됐습니다";
+var chipCls = c.q===2 ? "emerald" : c.q===1 ? "amber" : "coral";
+html += '<div class="feedback '+kind+'" id="feedback">'
++ '<h3>'+head+' <span class="sec-chip '+chipCls+'">'+esc(s.sec)+' · '+esc(s.control)+'</span></h3>'
++ '<p>'+c.result+'</p>'
++ '<div class="fx-row">'
++ ["sec","svc","trust"].map(function(k,idx){
+var v = c.fx[idx];
+var cls = v>0 ? "delta-up" : v<0 ? "delta-down" : "delta-flat";
+var sign = v>0 ? "+" : "";
+return '<span class="fx-chip">'+GAUGE_NAMES[k]+' <span class="n '+cls+'">'+sign+v+'</span></span>';
+}).join("")
++ '</div>'
++ '<div class="why-box"><h4>왜 이런 결과가 나왔는가 — '+esc(s.sec)+' '+esc(s.secTitle)+'</h4><p>'+c.why+'</p>'
++ (c.q<2 ? '<p><b>회복의 길:</b> 게이지는 다음 단계의 판단으로 되돌릴 수 있습니다. 핵심은 같은 실수를 반복하지 않고, 범위를 좁힌 정확한 통제를 고르는 것입니다.</p>' : '<p><b>다음 신호를 준비하십시오:</b> 한 지점을 막아도 느슨한 다른 지점에서 신호가 이어질 수 있습니다. 심층 방어는 층마다의 통제가 함께 작동할 때 완성됩니다.</p>')
++ '</div>'
++ '<div class="btn-row"><button type="button" class="btn btn-primary" id="btn-next">'
++ (state.step===STEPS.length-1 ? "디브리핑 보기 →" : "다음 단계로 →") + '</button></div>'
++ '</div>';
+}
+html += '</section>';
+mainEl.innerHTML = html;
+if(!answered){
+mainEl.querySelectorAll(".choice").forEach(function(btn){
+btn.addEventListener("click", function(){ choose(parseInt(btn.getAttribute("data-choice"),10)); });
+});
+}else{
+var next = document.getElementById("btn-next");
+next.addEventListener("click", function(){
+state.lastFx = null;
+if(state.step===STEPS.length-1){ state.phase = "done"; }
+else{ state.step += 1; }
+renderAll(); window.scrollTo({top:0,behavior:"smooth"});
+});
+next.focus({preventScroll:true});
+}
+}
+function choose(i){
+var s = STEPS[state.step];
+if(state.answers[state.step]) return;
+var c = s.choices[i];
+state.gauges.sec   = clamp(state.gauges.sec   + c.fx[0]);
+state.gauges.svc   = clamp(state.gauges.svc   + c.fx[1]);
+state.gauges.trust = clamp(state.gauges.trust + c.fx[2]);
+state.answers[state.step] = { choice:i, q:c.q, fx:c.fx.slice() };
+state.history.push({sec:state.gauges.sec, svc:state.gauges.svc, trust:state.gauges.trust});
+state.lastFx = { sec:c.fx[0], svc:c.fx[1], trust:c.fx[2] };
+renderAll();
+var fb = document.getElementById("feedback");
+if(fb) fb.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+function gradeOf(){
+var score = state.answers.reduce(function(a,x){ return a + (x?x.q:0); },0);
+var max = STEPS.length*2;
+var avg = (state.gauges.sec + state.gauges.svc + state.gauges.trust)/3;
+var total = (score/max)*60 + (avg/100)*40;
+var g;
+if(total>=88) g={letter:"S",word:"모범 대응",desc:"매출을 지키며 구멍을 차례로 닫은, 범위를 좁힌 정확한 대응입니다."};
+else if(total>=76) g={letter:"A",word:"우수한 대응",desc:"핵심 통제를 대부분 짚었습니다. 복기에서 아쉬운 단계를 확인하십시오."};
+else if(total>=62) g={letter:"B",word:"무난한 대응",desc:"큰 사고로 번지는 것은 막았지만, 과잉 차단이나 늦은 조치로 매출·신뢰에서 대가를 치렀습니다. \"범위를 좁혀 정확히\"가 다음 대응의 열쇠입니다."};
+else if(total>=46) g={letter:"C",word:"아쉬운 대응",desc:"겉을 손보는 조치와 전면 조치가 섞여 구멍과 대가가 함께 남았습니다."};
+else g={letter:"D",word:"위험한 대응",desc:"방치·숨김·침묵이 겹쳐 세 게이지가 함께 무너졌습니다. 교훈을 따라 다시 대응해 보십시오."};
+g.score=score; g.max=max; g.avg=Math.round(avg); g.total=Math.round(total);
+return g;
+}
+function renderDebrief(){
+var g = gradeOf();
+var best = state.answers.filter(function(a){return a&&a.q===2;}).length;
+var ok = state.answers.filter(function(a){return a&&a.q===1;}).length;
+var bad = state.answers.filter(function(a){return a&&a.q===0;}).length;
+var html = '<section class="card">'
++ '<span class="kicker">디브리핑 · 대응 결과</span>'
++ '<div class="grade-hero">'
++   '<div class="grade-badge grade-'+g.letter+'"><span class="g-letter">'+g.letter+'</span><span class="g-word">'+g.word+'</span></div>'
++   '<div><h2>세일 새벽의 대응이 끝났습니다</h2>'
++   '<p>'+g.desc+'</p>'
++   '<p class="small">판단 점수 <b>'+g.score+' / '+g.max+'</b> · 최적 판단 '+best+'회 · 부분 대응 '+ok+'회 · 악화 '+bad+'회 · 최종 게이지 평균 <b>'+g.avg+'</b> · 종합 <b>'+g.total+'점</b></p>'
++   '<div class="final-gauges">'
++   ["sec","svc","trust"].map(function(k){
+var v=state.gauges[k], d=v-START[k];
+var cls=d>0?"delta-up":d<0?"delta-down":"delta-flat";
+return '<div class="final-gauge"><div class="fg-name">'+GAUGE_NAMES[k]+'</div>'
++ '<div class="fg-val">'+v+'</div>'
++ '<div class="fg-start">시작 '+START[k]+' → <span class="'+cls+'" style="font-weight:800">'+(d>0?"+":"")+d+'</span></div></div>';
+}).join("")
++   '</div></div>'
++ '</div>'
++ '<div class="alert-strip '+(g.letter==="S"||g.letter==="A"?"green":g.letter==="B"?"blue":g.letter==="C"?"amber":"red")+'" style="margin-top:20px">'
++ '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'
++ '<div><b>이 사건의 본질</b>신뢰 경계 검증, 세션 보호, 객체 단위 인가, 요청 제한, WAF 차단, DB 최소 권한, 노출 최소화, 증거 기반 안내 — 어느 한 층이라도 비면 그곳으로 피해가 모입니다.</div></div>'
++ '</section>'
++ '<section class="card"><span class="kicker">복기 · 단계별 판단</span><h2>당신의 여덟 번의 판단</h2>'
++ STEPS.map(function(s,i){
+var a = state.answers[i];
+var c = a ? s.choices[a.choice] : null;
+var kind = !a ? "ok" : a.q===2 ? "best" : a.q===1 ? "ok" : "bad";
+var mark = !a ? "–" : a.q===2 ? "✓" : a.q===1 ? "△" : "✕";
+var fxText = c ? ["웹 보안","매출/연속성","고객 신뢰"].map(function(n,idx){
+var v=c.fx[idx]; return n+" "+(v>0?"+":"")+v;
+}).join(" · ") : "";
+return '<div class="review-item"><div class="review-mark '+kind+'">'+mark+'</div><div>'
++ '<h4>'+(i+1)+'단계 · '+esc(s.title)+' <span class="sec-chip emerald" style="margin-left:4px">'+esc(s.sec)+'</span></h4>'
++ '<p>선택: '+(c?esc(c.t):"미응답")+'</p>'
++ '<p style="margin-top:4px">핵심 통제: <b>'+esc(s.control)+'</b></p>'
++ (fxText ? '<div class="r-fx">'+fxText+'</div>' : "")
++ '</div></div>';
+}).join("")
++ '</section>'
++ '<section class="card"><span class="kicker">절 대응표 · 9.1 ~ 9.6</span><h2>단계와 교재 절의 대응</h2>'
++ '<div class="table-scroll"><table class="map"><thead><tr><th>단계</th><th>대응 절</th><th>핵심 개념</th><th>실무 통제</th></tr></thead><tbody>'
++ [
+["1단계 · 할인율이 브라우저에서 결정","9.1 웹 서비스 구조와 신뢰 경계","클라이언트 검증은 보안 통제가 아님","서버 측 가격·할인 재계산, 요청 값 재검증"],
+["2단계 · 남의 기기에서 보이는 주문","9.2 쿠키와 세션 보안","세션 식별자 보호, 고정·하이재킹 방어","쿠키 속성, 로그인 시 재발급, 이상 세션 무효화"],
+["3단계 · 주문번호를 바꾸면 열리는 주문","9.3 API 보안 (인증과 인가)","인증 ≠ 인가, 객체 단위 권한 검증","소유자 검증 강제, 우회 시도 감사 기록"],
+["4단계 · 쿠폰 API 자동화 폭주","9.3 API 보안 (토큰·요청 제한)","API 남용 방어, 토큰 생애주기","계정·토큰 단위 요청 제한, 만료·범위·폐기"],
+["5단계 · 탐지 모드에 머문 WAF","9.4 웹 애플리케이션 방어 장비","WAF 가상 패치, 봇·자동화 방어","규칙별 단계 전환, 오탐 모니터링"],
+["6단계 · DB 전체를 읽는 앱 계정","9.5 데이터베이스 보안","최소 권한, 감사 로그","기능별 계정 분리, 대량 조회 제한·경보"],
+["7단계 · 과다 노출되는 응답","9.5 · 9.6 입력 처리와 민감정보","파라미터화 쿼리, 마스킹·토큰화","입력-질의 분리, 응답 최소화, 서버 마스킹"],
+["8단계 · 유출 범위와 고객 안내","9.6 민감정보 보호와 유출 방지","분류, DLP, 개발 환경 관리, 통지","증거 기반 범위 확정, 고객 조치·신고 절차"]
+].map(function(r){
+return '<tr><td><b>'+esc(r[0])+'</b></td><td class="sec-no">'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td></tr>';
+}).join("")
++ '</tbody></table></div></section>'
++ '<section class="card"><span class="kicker amber">핵심 교훈</span><h2>다음 세일 전에 새겨 둘 여섯 가지</h2>'
++ '<div class="lesson-grid">'
++ LESSONS.map(function(l){
+return '<div class="lesson"><span class="l-no">'+esc(l.no)+'</span><h4>'+esc(l.title)+'</h4><p>'+esc(l.body)+'</p></div>';
+}).join("")
++ '</div>'
++ '<h3>운영 점검 체크리스트</h3>'
++ '<ul class="checklist">'
++ '<li>가격·할인·권한 판단이 서버에서 재계산·재검증되는가</li>'
++ '<li>세션 쿠키에 Secure·HttpOnly·SameSite가 적용되고, 로그인 시 식별자가 재발급되는가</li>'
++ '<li>객체를 반환하는 모든 API가 소유자·권한을 서버에서 확인하는가</li>'
++ '<li>API 토큰에 만료·최소 범위·폐기 절차가 있고, 계정·토큰 단위 요청 제한이 걸려 있는가</li>'
++ '<li>WAF 규칙이 탐지를 넘어 차단으로 전환되어 있으며 오탐이 모니터링되는가</li>'
++ '<li>DB 계정이 기능별 최소 권한으로 나뉘고, 대량 조회 제한과 감사 로그가 작동하는가</li>'
++ '<li>모든 입력이 파라미터화되어 전달되고, 응답 필드와 마스킹이 서버에서 최소화되는가</li>'
++ '<li>개발·테스트 환경에 운영 데이터 복사본이 없으며, 유출 시 범위 확정·통지 절차가 준비되어 있는가</li>'
++ '</ul>'
++ '<div class="btn-row">'
++ '<button type="button" class="btn btn-amber" id="btn-retry">다시 하기 — 처음부터 대응</button>'
++ '<button type="button" class="btn btn-ghost" id="btn-review-brief">브리핑 다시 보기</button>'
++ '</div>'
++ ''
++ '</section>';
+mainEl.innerHTML = html;
+document.getElementById("btn-retry").addEventListener("click", function(){
+state = freshState(); state.phase = "play";
+renderAll(); window.scrollTo({top:0,behavior:"smooth"});
+});
+document.getElementById("btn-review-brief").addEventListener("click", function(){
+state.phase = "brief"; state.lastFx = null;
+renderAll(); window.scrollTo({top:0,behavior:"smooth"});
+});
+}
+document.getElementById("btn-reset").addEventListener("click", function(){
+state = freshState();
+try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+renderAll(); window.scrollTo({top:0,behavior:"smooth"});
+});
+document.addEventListener("keydown", function(e){
+if(state.phase!=="play") return;
+if(state.answers[state.step]) {
+if(e.key==="Enter" && document.activeElement && document.activeElement.id!=="btn-next"){
+var n=document.getElementById("btn-next"); if(n){ n.click(); }
+}
+return;
+}
+var n = parseInt(e.key,10);
+if(n>=1 && n<=4 && STEPS[state.step].choices[n-1]) choose(n-1);
+});
+renderAll();
+</script>
+</body>
+</html>

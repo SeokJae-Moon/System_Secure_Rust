@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>시스템보안개론 실전 시뮬레이션</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+            color: #1c2430;
+            background: #eef3f1
+        }
+
+        header {
+            background: #1c2430;
+            color: #fff;
+            padding: 40px 20px
+        }
+
+        header .wrap,
+        main {
+            max-width: 960px;
+            margin: auto
+        }
+
+        .badge {
+            display: inline-block;
+            background: #f2b544;
+            color: #1c2430;
+            font-weight: 800;
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: .85rem;
+            margin-bottom: 12px
+        }
+
+        h1 {
+            margin: 0 0 8px
+        }
+
+        header p {
+            color: #d7e3de;
+            margin: 0;
+            line-height: 1.6
+        }
+
+        main {
+            padding: 28px 20px 48px
+        }
+
+        .nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px
+        }
+
+        .nav a {
+            background: #fff;
+            border: 2px solid #0e7c66;
+            color: #0e7c66;
+            font-weight: 800;
+            text-decoration: none;
+            border-radius: 10px;
+            padding: 10px 16px
+        }
+
+        .search {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 18px
+        }
+
+        .search input {
+            flex: 1;
+            min-width: 200px;
+            padding: 12px 14px;
+            border: 1px solid #b9ccc4;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-family: inherit
+        }
+
+        .search button {
+            background: #0e7c66;
+            color: #fff;
+            border: 0;
+            font-weight: 800;
+            border-radius: 10px;
+            padding: 12px 18px;
+            cursor: pointer;
+            font-family: inherit
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+            gap: 14px
+        }
+
+        .card {
+            background: #fff;
+            border: 1px solid #cbd8d2;
+            border-radius: 14px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+
+        .card .ch {
+            color: #0e7c66;
+            font-weight: 800
+        }
+
+        .card h2 {
+            margin: 0;
+            font-size: 1.05rem;
+            line-height: 1.45
+        }
+
+        .card .meta {
+            color: #52665e;
+            font-size: .9rem;
+            line-height: 1.6
+        }
+
+        .card .meta b {
+            color: #1c2430
+        }
+
+        .card a.open {
+            margin-top: auto;
+            background: #0e7c66;
+            color: #fff;
+            font-weight: 800;
+            text-decoration: none;
+            text-align: center;
+            border-radius: 10px;
+            padding: 12px
+        }
+
+        .empty {
+            display: none;
+            background: #fff;
+            border: 1px dashed #b9ccc4;
+            border-radius: 14px;
+            padding: 28px;
+            text-align: center;
+            color: #52665e
+        }
+
+        footer {
+            color: #64748b;
+            font-size: .9rem;
+            margin-top: 24px;
+            line-height: 1.6
+        }
+
+        @media print {
+            body {
+                background: #fff
+            }
+
+            .search,
+            .nav {
+                display: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="wrap">
+            <span class="badge">실전 시뮬레이션</span>
+            <h1>시스템보안개론 실전 실습 사례 시뮬레이션</h1>
+            <p>제1장부터 제13장까지, 장마다 하나의 현실적인 사고·업무 사례가 단계별로 전개됩니다. 담당자 역할로 증거를 보고 의사결정을 내리면 보안·연속성·신뢰 게이지가 달라지고, 마지막에 등급과
+                디브리핑으로 복기합니다. 모든 사례는 가상 사례입니다.</p>
+        </div>
+    </header>
+    <main>
+        <nav class="nav">
+            <a href="../index.html">강의교안 목록</a>
+            <a href="../예제_구현/index.html">종합예제 갤러리</a>
+        </nav>
+        <div class="search">
+            <input id="q" type="search" placeholder="키워드 검색 (예: 랜섬웨어, 클라우드, SOC, 병원)" aria-label="시뮬레이션 검색">
+            <button id="reset" type="button">초기화</button>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="empty">검색 결과가 없습니다. 다른 키워드로 찾아보세요.</div>
+        <footer>각 시뮬레이션은 단일 HTML 파일로 단독 실행되며, 진행 상태는 브라우저에 저장됩니다. 방어·교육 목적의 가상 시나리오만 사용합니다.</footer>
+    </main>
+    <script>
+        var DATA = [
+            {n: 1, ch: "시스템 보안 개론", title: "대학병원 환자 포털 신규 도입: 위험 관리 의사결정", field: "의료 · 대학병원", role: "정보보호 담당자", sec: "1.1~1.6", steps: 8, file: "01_Security_Overview.html", kw: "병원 환자 포털 위험 평가 자산 CIA 예산"},
+            {n: 2, ch: "컴퓨터 시스템 구조와 신뢰 기반", title: "부팅 경고가 멈춘 검사 라인", field: "제조 · 자동차 부품 공장", role: "설비 보안 담당자", sec: "2.1~2.6", steps: 8, file: "02_System_Architecture.html", kw: "Secure Boot TPM 펌웨어 부팅 격리 공장 단말"},
+            {n: 3, ch: "운영체제 보안", title: "연구실 서버 권한 사고 — 공유 폴더에서 시작된 하루", field: "대학 · 연구실", role: "시스템 관리자", sec: "3.1~3.7", steps: 7, file: "03_OS_Security.html", kw: "권한 공유 폴더 sudo 패치 하드닝 계정"},
+            {n: 4, ch: "계정·인증·접근 제어", title: "새벽 2시의 승인 요청 — 금융 앱 계정 탈취 의심 신고 급증", field: "금융 · 핀테크 앱", role: "인증 보안 담당자", sec: "4.1~4.6", steps: 8, file: "04_Access_Control.html", kw: "MFA 피로 세션 탈취 크리덴셜 스터핑 패스키 RBAC"},
+            {n: 5, ch: "암호 기술과 데이터 보호", title: "열쇠는 어디에? 쇼핑몰 고객 DB 암호화 점검", field: "쇼핑몰 · 이커머스", role: "데이터 보호 담당자", sec: "5.1~5.6", steps: 7, file: "05_Cryptography.html", kw: "암호화 키 관리 해시 TLS 인증서 KMS"},
+            {n: 6, ch: "악성코드와 침해 기법", title: "청구서 한 통에서 시작된 확산 — 중소기업 피싱 감염 대응", field: "중소기업 · 제조", role: "IT·보안 담당자", sec: "6.1~6.6", steps: 8, file: "06_Malware_Attacks.html", kw: "피싱 악성코드 랜섬웨어 격리 C2 측면 이동"},
+            {n: 7, ch: "소프트웨어 취약점과 안전한 개발", title: "핀테크 앱 취약점 제보 접수 — 패치인가, 출시인가", field: "핀테크 · 소프트웨어", role: "제품 보안 담당자", sec: "7.1~7.6", steps: 8, file: "07_Secure_Coding.html", kw: "취약점 제보 CVSS 패치 릴리스 책임 있는 공개 SBOM"},
+            {n: 8, ch: "네트워크 보안", title: "공공기관 홈페이지 접속 장애와 내부 침입 징후", field: "공공기관", role: "네트워크 보안 담당자", sec: "8.1~8.6", steps: 8, file: "08_Network_Security.html", kw: "방화벽 DMZ IDS VPN DDoS 이메일 인증"},
+            {n: 9, ch: "웹·애플리케이션·데이터베이스 보안", title: "세일 새벽, 주문 조회 API가 흔들린다", field: "이커머스", role: "웹 보안 담당자", sec: "9.1~9.6", steps: 8, file: "09_Web_DB_Security.html", kw: "API 쿠키 세션 WAF 데이터베이스 유출"},
+            {n: 10, ch: "서버·엔드포인트·클라우드 시스템 보안", title: "공개된 클라우드 스토리지와 운영 환경 총점검", field: "스타트업 · 클라우드", role: "인프라 보안 담당자", sec: "10.1~10.6", steps: 8, file: "10_Server_Cloud_Security.html", kw: "클라우드 스토리지 공개 CSPM EDR BYOD 컨테이너 공동 책임"},
+            {n: 11, ch: "보안 모니터링·로그·취약점 관리", title: "SOC 야간 관제 — 경보 폭주 속 진짜 침해 찾기", field: "물류 · 보안 관제", role: "보안 관제 분석가", sec: "11.1~11.6", steps: 8, file: "11_Security_Monitoring.html", kw: "SOC SIEM 로그 경보 오탐 취약점 패치 헌팅"},
+            {n: 12, ch: "침해사고 대응·디지털 포렌식·복구", title: "멈춘 물류센터 — 랜섬웨어 대응의 전 과정", field: "물류", role: "사고 대응 책임자", sec: "12.1~12.6", steps: 8, file: "12_Incident_Response.html", kw: "랜섬웨어 사고 대응 포렌식 증거 백업 복구"},
+            {n: 13, ch: "보안 거버넌스·법규·윤리와 미래", title: "유출과 딥페이크가 겹친 스타트업 위기", field: "스타트업", role: "CISO", sec: "13.1~13.6", steps: 8, file: "13_Security_Governance.html", kw: "개인정보 유출 신고 딥페이크 거버넌스 ISMS-P AI"}
+        ];
+        var grid = document.getElementById('grid'), empty = document.getElementById('empty'), q = document.getElementById('q');
+        function render(list) {
+            grid.innerHTML = list.map(function (d) {
+                return '<article class="card"><div class="ch">제' + d.n + '장 · ' + d.ch + '</div><h2>' + d.title + '</h2>' +
+                    '<div class="meta"><b>분야</b> ' + d.field + '<br><b>역할</b> ' + d.role + '<br><b>대응 절</b> ' + d.sec + ' · <b>' + d.steps + '단계</b></div>' +
+                    '<a class="open" href="' + d.file + '">시뮬레이션 시작</a></article>';
+            }).join('');
+            empty.style.display = list.length ? 'none' : 'block';
+        }
+        function filter() {
+            var v = q.value.trim().toLowerCase();
+            if (!v) {render(DATA); return;}
+            render(DATA.filter(function (d) {
+                return (d.n + '장 ' + d.ch + ' ' + d.title + ' ' + d.field + ' ' + d.role + ' ' + d.sec + ' ' + d.kw).toLowerCase().indexOf(v) > -1;
+            }));
+        }
+        q.addEventListener('input', filter);
+        document.getElementById('reset').addEventListener('click', function () {q.value = ''; render(DATA); q.focus();});
+        render(DATA);
+    </script>
+</body>
+
+</html>

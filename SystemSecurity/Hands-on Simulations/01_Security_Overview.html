@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제1장 실전 시뮬레이션 — 대학병원 환자 포털 신규 도입</title>
+<style>
+:root{
+  --slate:#1c2430; --slate2:#263242; --emerald:#0e7c66; --emerald-d:#0a5f4f;
+  --amber:#d9930d; --amber-l:#fdf3e0; --sky:#1d7fa8; --sky-l:#e8f4f9;
+  --ink:#1e2733; --muted:#5b6a7a; --line:#d9e2ea; --bg:#eef2f5; --card:#fff;
+  --good:#0e7c66; --mid:#b97a08; --bad:#b23a3a; --bad-l:#fbeeec; --good-l:#e6f4f0;
+  --radius:16px; --shadow:0 4px 18px rgba(28,36,48,.10);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,-apple-system,sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.65;font-size:16px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 64px}
+/* ---------- header ---------- */
+header.hero{background:linear-gradient(135deg,var(--slate) 0%,var(--slate2) 62%,#17453c 100%);
+  color:#fff;padding:34px 0 30px;margin-bottom:0}
+.hero .wrap{padding-bottom:0}
+.badge{display:inline-block;background:var(--amber);color:#2a1c00;font-weight:800;font-size:.82rem;
+  padding:4px 14px;border-radius:999px;letter-spacing:.04em}
+.badge.ch{background:transparent;color:#9fd8c9;border:1.5px solid #3d7a6a;margin-left:8px}
+h1{margin:14px 0 6px;font-size:clamp(1.55rem,4.5vw,2.3rem);line-height:1.3;word-break:keep-all}
+.hero p.sub{margin:0;color:#c7d3df;max-width:760px;word-break:keep-all}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.hero .meta span{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);
+  padding:4px 12px;border-radius:999px;font-size:.85rem;color:#e6eef5}
+/* ---------- gauge bar ---------- */
+.gaugebar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(4px);
+  border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgba(28,36,48,.06)}
+.gaugebar .wrap{padding-top:10px;padding-bottom:10px}
+.gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.gauge .glabel{display:flex;justify-content:space-between;align-items:baseline;font-size:.86rem;font-weight:700}
+.gauge .gval{font-variant-numeric:tabular-nums}
+.gauge .gtrack{height:10px;background:#e3eaef;border-radius:999px;overflow:hidden;margin-top:3px}
+.gauge .gfill{height:100%;border-radius:999px;transition:width .7s ease}
+.g-sec .gfill{background:linear-gradient(90deg,var(--emerald-d),#18a383)}
+.g-ops .gfill{background:linear-gradient(90deg,#155f80,var(--sky))}
+.g-trust .gfill{background:linear-gradient(90deg,#b97a08,var(--amber))}
+.gdelta{font-size:.78rem;font-weight:800;min-height:1em}
+.gdelta.up{color:var(--good)} .gdelta.down{color:var(--bad)}
+.progressrow{display:flex;align-items:center;gap:12px;margin-top:8px}
+.progressrow .ptrack{flex:1;height:8px;background:#e3eaef;border-radius:999px;overflow:hidden}
+.progressrow .pfill{height:100%;background:var(--emerald);border-radius:999px;transition:width .6s ease}
+.progressrow .plabel{font-size:.85rem;font-weight:700;color:var(--muted);white-space:nowrap}
+.btn-reset{background:#fff;border:1.5px solid var(--line);color:var(--muted);border-radius:999px;
+  padding:4px 14px;font-size:.84rem;font-weight:700;white-space:nowrap}
+.btn-reset:hover{border-color:var(--bad);color:var(--bad)}
+/* ---------- cards ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:26px;margin-top:22px}
+.card h2{margin:0 0 12px;font-size:1.3rem;line-height:1.4;word-break:keep-all}
+.card h3{margin:22px 0 8px;font-size:1.05rem}
+.eyebrow{font-size:.8rem;font-weight:800;letter-spacing:.08em;color:var(--emerald);text-transform:uppercase}
+.briefgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.briefitem{background:var(--sky-l);border:1px solid #cfe5ef;border-radius:12px;padding:14px 16px}
+.briefitem b{display:block;color:#155f80;font-size:.85rem;margin-bottom:4px}
+.briefitem p{margin:0;font-size:.94rem;word-break:keep-all}
+.notice{background:var(--amber-l);border:1px solid #f0d9a8;border-left:5px solid var(--amber);
+  border-radius:10px;padding:12px 16px;margin-top:16px;font-size:.94rem;word-break:keep-all}
+.diagram{margin-top:18px;background:#f7fafc;border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.diagram figcaption{text-align:center;color:var(--muted);font-size:.85rem;margin-top:8px}
+.goal-list{margin:8px 0 0;padding-left:20px}
+.goal-list li{margin:4px 0;word-break:keep-all}
+.btn-primary{background:var(--emerald);color:#fff;border:none;border-radius:12px;
+  padding:14px 30px;font-weight:800;font-size:1.02rem;margin-top:22px;box-shadow:0 4px 14px rgba(14,124,102,.35)}
+.btn-primary:hover{background:var(--emerald-d)}
+.btn-ghost{background:#fff;border:1.5px solid var(--emerald);color:var(--emerald-d);border-radius:12px;
+  padding:12px 24px;font-weight:800;margin-top:22px}
+.howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
+.howto div{border:1px dashed #b9cbd8;border-radius:12px;padding:12px 14px;font-size:.92rem;word-break:keep-all}
+.howto b{color:var(--emerald-d)}
+/* ---------- stage ---------- */
+.stagehead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:4px}
+.stagechip{background:var(--slate);color:#fff;font-weight:800;font-size:.85rem;padding:4px 14px;border-radius:999px}
+.secchip{background:var(--good-l);color:var(--emerald-d);border:1px solid #bfe0d5;font-weight:700;
+  font-size:.84rem;padding:4px 12px;border-radius:999px}
+.situation{word-break:keep-all}
+.situation p{margin:10px 0}
+.evgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px;margin-top:16px}
+.evcard{border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.evhead{display:flex;align-items:center;gap:8px;padding:9px 14px;font-weight:800;font-size:.9rem;color:#fff}
+.ev-log .evhead{background:#33465c}.ev-mail .evhead{background:#7a5a12}
+.ev-alert .evhead{background:#9c3a2e}.ev-config .evhead{background:#155f80}
+.ev-report .evhead{background:var(--emerald-d)}.ev-memo .evhead{background:#5b4a8a}
+.evhead .evtag{margin-left:auto;font-size:.74rem;font-weight:700;background:rgba(255,255,255,.22);
+  padding:2px 9px;border-radius:999px}
+.evbody{padding:12px 14px;font-size:.92rem}
+.evbody pre{margin:0;font-family:Consolas,"D2Coding",monospace;font-size:.82rem;line-height:1.55;
+  white-space:pre-wrap;word-break:break-all;background:#f4f7f9;border-radius:8px;padding:10px 12px}
+.evbody ul{margin:0;padding-left:18px}
+.evbody li{margin:3px 0;word-break:keep-all}
+.evbody p{margin:4px 0;word-break:keep-all}
+.evbody table{width:100%;border-collapse:collapse;font-size:.88rem}
+.evbody th,.evbody td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;word-break:keep-all}
+.evbody th{color:var(--muted);font-size:.8rem}
+.question{font-size:1.08rem;font-weight:800;margin:24px 0 12px;word-break:keep-all}
+.choices{display:grid;gap:12px}
+.choice{display:flex;gap:14px;text-align:left;width:100%;background:#fff;border:2px solid var(--line);
+  border-radius:14px;padding:16px 18px;align-items:flex-start;transition:border-color .15s,background .15s}
+.choice:hover:not(:disabled){border-color:var(--emerald);background:#f4faf8}
+.choice:disabled{cursor:default;opacity:.75}
+.choice .ckey{flex:none;width:34px;height:34px;border-radius:50%;background:var(--slate);color:#fff;
+  font-weight:800;display:flex;align-items:center;justify-content:center;font-size:.95rem}
+.choice:hover:not(:disabled) .ckey{background:var(--emerald)}
+.choice .ctitle{font-weight:800;display:block;word-break:keep-all}
+.choice .cdesc{display:block;color:var(--muted);font-size:.93rem;margin-top:3px;word-break:keep-all}
+.choice.picked-good{border-color:var(--good);background:var(--good-l);opacity:1}
+.choice.picked-mid{border-color:var(--amber);background:var(--amber-l);opacity:1}
+.choice.picked-bad{border-color:var(--bad);background:var(--bad-l);opacity:1}
+.choice .verdict{margin-left:auto;flex:none;font-weight:800;font-size:.85rem;padding:3px 11px;border-radius:999px}
+.verdict.v-good{background:var(--good);color:#fff}
+.verdict.v-mid{background:var(--amber);color:#2a1c00}
+.verdict.v-bad{background:var(--bad);color:#fff}
+/* ---------- feedback ---------- */
+.feedback{margin-top:20px;border-radius:14px;padding:20px 22px;border:1.5px solid}
+.feedback.fb-good{background:var(--good-l);border-color:#a9d6c7}
+.feedback.fb-mid{background:var(--amber-l);border-color:#ecd096}
+.feedback.fb-bad{background:var(--bad-l);border-color:#eec2bc}
+.feedback h3{margin:0 0 8px;font-size:1.1rem;word-break:keep-all}
+.feedback p{margin:8px 0;word-break:keep-all}
+.feedback .fb-label{font-weight:800;font-size:.85rem;letter-spacing:.03em}
+.deltarow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.deltachip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 13px;
+  font-size:.87rem;font-weight:700}
+.deltachip .up{color:var(--good)} .deltachip .down{color:var(--bad)} .deltachip .flat{color:var(--muted)}
+/* ---------- final ---------- */
+.gradebox{text-align:center;padding:10px 0 4px}
+.gradeletter{display:inline-flex;align-items:center;justify-content:center;width:104px;height:104px;
+  border-radius:50%;font-size:3rem;font-weight:900;color:#fff;
+  background:linear-gradient(145deg,var(--emerald),var(--emerald-d));box-shadow:0 8px 24px rgba(14,124,102,.4)}
+.gradeletter.g-b{background:linear-gradient(145deg,var(--sky),#155f80);box-shadow:0 8px 24px rgba(29,127,168,.4)}
+.gradeletter.g-c{background:linear-gradient(145deg,var(--amber),#b97a08);box-shadow:0 8px 24px rgba(217,147,13,.4)}
+.gradeletter.g-d{background:linear-gradient(145deg,#c0524a,#9c3a2e);box-shadow:0 8px 24px rgba(178,58,58,.4)}
+.gradetitle{font-size:1.35rem;font-weight:900;margin:14px 0 4px;word-break:keep-all}
+.gradesub{color:var(--muted);margin:0 auto;max-width:640px;word-break:keep-all}
+.finalgauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:22px}
+.fg{border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-align:center}
+.fg .num{font-size:1.9rem;font-weight:900;font-variant-numeric:tabular-nums}
+.fg .lab{color:var(--muted);font-size:.88rem;font-weight:700}
+.tablewrap{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:12px}
+table.debrief{width:100%;border-collapse:collapse;font-size:.92rem;min-width:560px}
+table.debrief th{background:var(--slate);color:#fff;padding:10px 12px;text-align:left;word-break:keep-all}
+table.debrief td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top;word-break:keep-all}
+table.debrief tr:nth-child(even) td{background:#f7fafc}
+.qtag{font-weight:800;font-size:.8rem;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.qtag.q3,.qtag.q2{background:var(--good-l);color:var(--emerald-d)}
+.qtag.q1{background:var(--amber-l);color:#8a5f06}
+.qtag.q0{background:var(--bad-l);color:var(--bad)}
+.lessons{margin:8px 0 0;padding-left:20px}
+.lessons li{margin:7px 0;word-break:keep-all}
+.btnrow{display:flex;flex-wrap:wrap;gap:12px}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:.86rem;text-align:center;margin-top:34px;word-break:keep-all}
+@media (max-width:640px){
+  .card{padding:20px 16px}
+  .gauges{gap:8px}
+  .gauge .glabel{font-size:.76rem;flex-direction:column;align-items:flex-start;gap:0}
+  .choice{padding:14px}
+  .choice .verdict{display:none}
+  .btn-primary,.btn-ghost{width:100%;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge">실전 시뮬레이션</span><span class="badge ch">시스템보안개론 제1장</span>
+    <h1>대학병원 환자 포털 신규 도입:<br>위험 관리 의사결정</h1>
+    <p class="sub">새 환자 포털을 여는 순간, 진료 기록·예약·검사 결과가 인터넷과 만납니다.
+    당신은 정보보호 담당자로서 자산 식별부터 경영진 보고까지, 여덟 번의 판단을 내려야 합니다.</p>
+    <div class="meta">
+      <span>가상 사례</span><span>역할: 정보보호 담당자</span><span>단계 8개</span>
+      <span>대응 절: 1.1 ~ 1.6</span><span>진행 상황 자동 저장</span>
+    </div>
+  </div>
+</header>
+
+<div class="gaugebar" role="region" aria-label="상태 게이지">
+  <div class="wrap">
+    <div class="gauges">
+      <div class="gauge g-sec">
+        <div class="glabel"><span>🛡 보안 수준</span><span><span class="gval" id="val-sec">55</span> <span class="gdelta" id="delta-sec"></span></span></div>
+        <div class="gtrack"><div class="gfill" id="fill-sec" style="width:55%"></div></div>
+      </div>
+      <div class="gauge g-ops">
+        <div class="glabel"><span>🏥 업무 연속성</span><span><span class="gval" id="val-ops">70</span> <span class="gdelta" id="delta-ops"></span></span></div>
+        <div class="gtrack"><div class="gfill" id="fill-ops" style="width:70%"></div></div>
+      </div>
+      <div class="gauge g-trust">
+        <div class="glabel"><span>🤝 신뢰·예산 여력</span><span><span class="gval" id="val-trust">65</span> <span class="gdelta" id="delta-trust"></span></span></div>
+        <div class="gtrack"><div class="gfill" id="fill-trust" style="width:65%"></div></div>
+      </div>
+    </div>
+    <div class="progressrow">
+      <span class="plabel" id="progress-label">브리핑</span>
+      <div class="ptrack"><div class="pfill" id="progress-fill" style="width:0%"></div></div>
+      <button type="button" class="btn-reset" id="btn-reset-top">처음부터 다시 하기</button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <!-- ================= 브리핑 ================= -->
+  <section class="card" id="briefing" aria-labelledby="briefing-title">
+    <div class="eyebrow">사례 브리핑</div>
+    <h2 id="briefing-title">가상 대학병원 「한빛대학병원」의 환자 포털 도입 프로젝트</h2>
+    <p class="situation">이 사례는 학습을 위해 만든 <strong>가상 사례</strong>입니다. 등장하는 병원·업체·인물·수치는 모두 가상의 것이며,
+    실제 기관과는 관련이 없습니다. 당신은 이 병원의 <strong>정보보호 담당자</strong>로, 환자 포털 도입 프로젝트의 보안 검토를 맡았습니다.
+    포털이 열리면 환자는 집에서 검사 결과와 처방 내역을 확인하고, 예약을 변경하고, 의료진에게 메시지를 보낼 수 있게 됩니다.
+    편리함이 커지는 만큼, 지켜야 할 것도 함께 커집니다.</p>
+
+    <div class="briefgrid">
+      <div class="briefitem"><b>조직</b><p>병상 약 900개의 가상 대학병원. 전자의무기록(EMR)과 처방·검사 시스템이 내부망에서 운영 중이며, 외부 공개 서비스는 병원 홈페이지뿐입니다.</p></div>
+      <div class="briefitem"><b>당신의 역할</b><p>정보보호 담당자. 개발 업체·전산팀·진료 부서·경영진 사이에서 위험을 분석하고, 대책의 우선순위와 잔여 위험을 설명하는 자리입니다.</p></div>
+      <div class="briefitem"><b>초기 상황</b><p>포털 오픈까지 남은 기간은 넉 달. 보안 예산은 한정되어 있고, 경영진은 일정 준수를, 진료 부서는 업무 부담 최소화를 요구합니다.</p></div>
+      <div class="briefitem"><b>목표</b><p>환자 정보의 기밀성·무결성·가용성을 지키면서 포털을 안전하게 여는 것. 사고를 "0"으로 만드는 것이 아니라, 위험을 알고 통제하는 것입니다.</p></div>
+    </div>
+
+    <figure class="diagram" aria-label="환자 포털 구성 개요도">
+      <svg viewBox="0 0 760 210" role="img" aria-label="환자 단말에서 포털 서버를 거쳐 내부 EMR로 이어지는 구성도">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10z" fill="#5b6a7a"/></marker></defs>
+        <rect x="10" y="70" width="130" height="70" rx="12" fill="#e8f4f9" stroke="#1d7fa8" stroke-width="2"/>
+        <text x="75" y="100" text-anchor="middle" font-size="15" font-weight="bold" fill="#155f80">환자 단말</text>
+        <text x="75" y="122" text-anchor="middle" font-size="12" fill="#5b6a7a">스마트폰 · PC</text>
+        <rect x="205" y="70" width="150" height="70" rx="12" fill="#fdf3e0" stroke="#d9930d" stroke-width="2"/>
+        <text x="280" y="100" text-anchor="middle" font-size="15" font-weight="bold" fill="#8a5f06">환자 포털 (신규)</text>
+        <text x="280" y="122" text-anchor="middle" font-size="12" fill="#5b6a7a">웹 서버 · 앱 · API</text>
+        <rect x="420" y="70" width="150" height="70" rx="12" fill="#e6f4f0" stroke="#0e7c66" stroke-width="2"/>
+        <text x="495" y="100" text-anchor="middle" font-size="15" font-weight="bold" fill="#0a5f4f">연계 서버</text>
+        <text x="495" y="122" text-anchor="middle" font-size="12" fill="#5b6a7a">인증 · 인터페이스</text>
+        <rect x="625" y="70" width="125" height="70" rx="12" fill="#1c2430" stroke="#1c2430" stroke-width="2"/>
+        <text x="687" y="100" text-anchor="middle" font-size="15" font-weight="bold" fill="#ffffff">EMR · 검사</text>
+        <text x="687" y="122" text-anchor="middle" font-size="12" fill="#c7d3df">진료 기록 DB</text>
+        <line x1="140" y1="105" x2="200" y2="105" stroke="#5b6a7a" stroke-width="2" marker-end="url(#arr)"/>
+        <line x1="355" y1="105" x2="415" y2="105" stroke="#5b6a7a" stroke-width="2" marker-end="url(#arr)"/>
+        <line x1="570" y1="105" x2="620" y2="105" stroke="#5b6a7a" stroke-width="2" marker-end="url(#arr)"/>
+        <text x="170" y="92" text-anchor="middle" font-size="11" fill="#b23a3a" font-weight="bold">인터넷</text>
+        <text x="385" y="92" text-anchor="middle" font-size="11" fill="#5b6a7a">DMZ 경계</text>
+        <text x="595" y="92" text-anchor="middle" font-size="11" fill="#5b6a7a">내부망</text>
+        <rect x="195" y="18" width="565" height="174" rx="16" fill="none" stroke="#d9930d" stroke-width="1.6" stroke-dasharray="7 5"/>
+        <text x="478" y="40" text-anchor="middle" font-size="12.5" fill="#8a5f06" font-weight="bold">병원 관리 영역 — 그러나 포털은 누구나 닿을 수 있는 문</text>
+        <text x="75" y="172" text-anchor="middle" font-size="11.5" fill="#5b6a7a">통제할 수 없는 환경</text>
+      </svg>
+      <figcaption>포털 도입으로 내부 진료 시스템에 외부 접점이 생긴다. 이 접점을 어떻게 설계·운영하느냐가 사례 전체의 쟁점이다.</figcaption>
+    </figure>
+
+    <h3>당신이 풀어야 할 과제</h3>
+    <ul class="goal-list">
+      <li>무엇을 지켜야 하는지 <strong>자산을 식별</strong>하고, 기밀성·무결성·가용성(CIA) 관점에서 영향을 평가합니다.</li>
+      <li><strong>위협과 취약점</strong>을 구분하고, 공격자가 어떤 경로로 들어올 수 있는지 그려 봅니다.</li>
+      <li>한정된 예산 안에서 <strong>위험 처리</strong>(회피·완화·전가·수용)의 조합을 고릅니다.</li>
+      <li>최소 권한·심층 방어·제로 트러스트 같은 <strong>설계 원칙</strong>으로 업체 제안을 검토합니다.</li>
+      <li>정책·표준 체계를 갖추고, 남은 위험을 <strong>경영진에게 정직하게 보고</strong>합니다.</li>
+    </ul>
+
+    <h3>진행 방식</h3>
+    <div class="howto">
+      <div><b>1. 증거 읽기</b><br>각 단계마다 로그·메일·설정·보고서 같은 증거 자료 카드가 주어집니다. 판단의 근거는 카드 안에 있습니다.</div>
+      <div><b>2. 선택하기</b><br>선택지 4개 중 하나를 고르면 즉시 결과와 해설이 나옵니다. 잘못된 선택은 상황을 어렵게 만들지만, 회복할 길은 남습니다.</div>
+      <div><b>3. 게이지 확인</b><br>보안 수준, 업무 연속성, 신뢰·예산 여력이 선택에 따라 오르내립니다. 어느 하나만 높이는 답은 없습니다.</div>
+      <div><b>4. 디브리핑</b><br>마지막에 최종 등급과 선택 복기, 단계별 절(1.1~1.6) 대응표, 핵심 교훈을 확인합니다.</div>
+    </div>
+
+    <div class="notice"><strong>안전 안내:</strong> 이 시뮬레이션은 방어와 의사결정 학습만을 목적으로 합니다.
+    실제 비밀번호나 개인정보를 입력하는 칸은 없으며, 공격 기법은 방어 관점의 개념 수준으로만 다룹니다.</div>
+
+    <button type="button" class="btn-primary" id="btn-start">시뮬레이션 시작하기</button>
+    <p id="resume-note" class="hidden" style="color:var(--muted);font-size:.92rem;margin-top:12px"></p>
+  </section>
+
+  <!-- ================= 단계 ================= -->
+  <section class="card hidden" id="stage-card" aria-labelledby="stage-title">
+    <div class="stagehead">
+      <span class="stagechip" id="stage-chip">단계 1 / 8</span>
+      <span class="secchip" id="stage-sec"></span>
+    </div>
+    <h2 id="stage-title"></h2>
+    <div class="situation" id="stage-situation"></div>
+    <div class="evgrid" id="stage-evidence"></div>
+    <p class="question" id="stage-question"></p>
+    <div class="choices" id="stage-choices" role="group" aria-label="선택지"></div>
+    <div id="stage-feedback" aria-live="polite"></div>
+  </section>
+
+  <!-- ================= 최종 ================= -->
+  <section class="card hidden" id="final-card" aria-labelledby="final-title">
+    <div class="eyebrow" style="text-align:center">최종 디브리핑</div>
+    <div class="gradebox">
+      <div class="gradeletter" id="grade-letter">A</div>
+      <p class="gradetitle" id="grade-title"></p>
+      <p class="gradesub" id="grade-sub"></p>
+    </div>
+    <div class="finalgauges">
+      <div class="fg"><div class="num" id="fg-sec">–</div><div class="lab">🛡 보안 수준</div></div>
+      <div class="fg"><div class="num" id="fg-ops">–</div><div class="lab">🏥 업무 연속성</div></div>
+      <div class="fg"><div class="num" id="fg-trust">–</div><div class="lab">🤝 신뢰·예산 여력</div></div>
+      <div class="fg"><div class="num" id="fg-score">–</div><div class="lab">판단 점수 (24점 만점)</div></div>
+    </div>
+
+    <h3>선택 복기 — 단계별 절 대응표</h3>
+    <div class="tablewrap">
+      <table class="debrief">
+        <thead><tr><th>단계</th><th>대응 절</th><th>당신의 선택</th><th>평가</th><th>핵심 개념</th></tr></thead>
+        <tbody id="debrief-body"></tbody>
+      </table>
+    </div>
+
+    <h3>핵심 교훈</h3>
+    <ul class="lessons">
+      <li><strong>보안은 자산에서 출발합니다.</strong> 무엇을 지키는지 모르면 대책의 우선순위도 정할 수 없습니다. 데이터뿐 아니라 계정·연계 경로·업무 절차·신뢰까지가 자산입니다. (1.1, 1.3.1)</li>
+      <li><strong>CIA는 서로 당깁니다.</strong> 기밀성만 높이면 가용성과 업무가 무너지고, 편의만 좇으면 기밀성이 무너집니다. 영향 평가는 세 축을 함께 놓고 해야 합니다. (1.2)</li>
+      <li><strong>위협은 바깥에, 취약점은 안에 있습니다.</strong> 위협을 없앨 수는 없지만 취약점은 줄일 수 있습니다. 위험은 자산·위협·취약점이 만나는 지점에서 생깁니다. (1.3.2)</li>
+      <li><strong>공격은 단계로 진행됩니다.</strong> 킬 체인과 MITRE ATT&amp;CK는 "어느 단계에서 끊을 것인가"를 설계하게 해 줍니다. 초기에 끊을수록 피해와 비용이 작습니다. (1.4)</li>
+      <li><strong>예산이 한정되면 위험 처리의 조합이 답입니다.</strong> 완화·전가·수용·회피를 위험마다 골라 쓰고, 수용하는 위험은 기록하고 승인받아야 합니다. (1.3.3)</li>
+      <li><strong>원칙은 업체 제안을 거르는 체입니다.</strong> 최소 권한, 심층 방어, 제로 트러스트, Security by Design은 특정 제품이 아니라 설계 판단의 기준입니다. (1.5)</li>
+      <li><strong>정책 없는 기술은 오래가지 못합니다.</strong> 정책·표준·절차·지침을 구분하고 ISMS-P 같은 체계에 연결해야 운영이 사람에 의존하지 않습니다. (1.6)</li>
+      <li><strong>잔여 위험의 보고가 보안 담당자의 마지막 일입니다.</strong> "안전합니다"가 아니라 "이만큼 남았고, 이렇게 감시하겠습니다"가 경영진의 의사결정을 가능하게 합니다.</li>
+    </ul>
+
+    <div class="btnrow">
+      <button type="button" class="btn-primary" id="btn-restart">다시 하기</button>
+      <button type="button" class="btn-ghost" id="btn-review">브리핑 다시 보기</button>
+    </div>
+  </section>
+
+  <footer>시스템보안개론 제1장 실전 시뮬레이션 · 가상 사례 기반 방어·교육용 자료 · 진행 상황은 이 브라우저에만 저장됩니다.</footer>
+</main>
+
+<script>
+"use strict";
+/* ================================================================
+   제1장 실전 시뮬레이션 데이터
+   quality: 3=최선, 2=양호, 1=미흡, 0=위험
+   delta: [보안 수준, 업무 연속성, 신뢰·예산 여력]
+   ================================================================ */
+const STAGES = [
+{
+  sec:"1.1 정보보호와 시스템 보안 · 1.3.1 자산 식별과 분류",
+  title:"단계 1. 무엇을 지킬 것인가 — 자산 식별 회의",
+  concept:"자산 식별과 분류, 시스템 보안의 대상 범위",
+  situation:[
+    "프로젝트 첫 회의. 개발 업체가 포털 서버 사양과 화면 설계서를 펼쳐 놓았습니다. 전산팀장은 말합니다. \"지킬 건 서버랑 DB죠. 나머지는 기존 내부망 보안이 알아서 합니다.\"",
+    "그러나 포털이 열리면 환자의 검사 결과와 처방 내역이 인터넷을 오가고, 환자와 의료진의 계정이 새로 생기며, 포털과 EMR을 잇는 연계 경로가 만들어집니다. 자산 목록을 어떻게 잡느냐에 따라 이후 모든 대책의 범위가 결정됩니다."
+  ],
+  evidence:[
+    {type:"report",head:"📋 프로젝트 범위 문서 (발췌)",tag:"보고서",body:
+      "<ul><li>환자 기능: 검사 결과·처방 내역 조회, 예약 변경, 의료진 메시지</li><li>의료진 기능: 메시지 답변, 환자 동의 이력 확인</li><li>연계: 포털 ↔ 연계 서버 ↔ EMR/검사 시스템 (실시간 조회)</li><li>계정: 환자 본인인증 가입, 보호자 대리 계정, 운영자 계정</li></ul>"},
+    {type:"memo",head:"🗒 전산팀 메모",tag:"메모",body:
+      "<p>\"기존 자산 대장에는 서버·네트워크 장비만 등록되어 있음. 데이터 항목과 계정, 연계 인터페이스는 대장에 없음. 테스트용 환자 데이터 사본이 개발 서버에 있는지는 확인 필요.\"</p>"}
+  ],
+  question:"자산 식별의 범위를 어떻게 정하시겠습니까?",
+  choices:[
+    {t:"서버와 데이터베이스만 자산으로 등록한다",
+     d:"장비 중심의 기존 대장을 그대로 쓰고, 포털 서버와 DB 두 항목만 추가한다.",
+     q:1,delta:[-6,2,2],
+     fbT:"범위가 너무 좁습니다 — 보이지 않는 자산이 남았습니다",
+     fbR:"회의는 빨리 끝났지만, 환자 계정·연계 API·테스트 데이터 사본·운영 절차가 자산 목록에서 빠졌습니다. 목록에 없는 자산은 대책도, 점검도, 사고 시 영향 파악도 닿지 않습니다. 몇 주 뒤 개발 서버의 테스트 데이터 사본이 뒤늦게 발견되어 추가 조사가 필요해졌습니다.",
+     fbE:"자산은 하드웨어만이 아닙니다. 데이터, 소프트웨어, 계정, 연계 경로, 업무 절차, 그리고 조직의 신뢰까지 포함합니다(1.1.2, 1.3.1). 특히 외부 접점이 새로 생기는 사업에서는 '무엇이 새로 연결되는가'를 따라가며 자산을 찾아야 합니다.",
+     fbRec:"회복 방법: 다음 단계에서라도 데이터 흐름을 따라 자산 목록을 보완하면 됩니다. 늦게라도 목록에 올리는 것이 끝내 모르는 것보다 훨씬 낫습니다."},
+    {t:"데이터·계정·연계 경로·절차까지 포함해 자산 목록을 새로 만든다",
+     d:"진료 데이터, 환자·보호자·운영자 계정, 연계 API, 백업, 운영 절차, 병원 신뢰까지 분류하고 소유자를 지정한다.",
+     q:3,delta:[9,-2,-2],
+     fbT:"좋은 출발입니다 — 지킬 대상이 선명해졌습니다",
+     fbR:"자산 목록 작성에 며칠이 더 걸렸고 부서마다 소유자 지정으로 작은 마찰이 있었지만, 테스트 데이터 사본과 보호자 대리 계정 같은 사각지대가 초기에 드러났습니다. 이후 단계의 영향 평가와 대책 선택이 이 목록 위에서 흔들림 없이 진행됩니다.",
+     fbE:"자산 식별은 보안의 출발점입니다(1.3.1). 자산을 분류하고 소유자를 정해야 위협·취약점 분석과 위험 평가가 가능해지고, 사고가 났을 때 영향 범위도 빠르게 가늠할 수 있습니다. 시스템 보안의 대상은 하드웨어·운영체제·네트워크·응용 프로그램·데이터 전반입니다(1.1.2).",
+     fbRec:""},
+    {t:"자산 식별은 건너뛰고, 알려진 보안 제품부터 도입한다",
+     d:"방화벽과 백신 등 익숙한 장비 목록으로 예산을 먼저 확정한다.",
+     q:0,delta:[-10,0,-6],
+     fbT:"순서가 뒤집혔습니다 — 무엇을 막는지 모른 채 돈을 씁니다",
+     fbR:"장비는 들어왔지만 정작 환자 계정 도용이나 연계 API 오남용 같은 포털 특유의 위험에는 닿지 않았습니다. 경영진은 \"보안 예산을 썼는데 왜 위험이 그대로냐\"고 묻기 시작했고, 신뢰가 흔들립니다.",
+     fbE:"대책은 자산과 위험을 안 뒤에 고르는 것입니다. 자산 식별 없이 제품을 사면 과잉 투자와 사각지대가 동시에 생깁니다. 보안 사고의 영향은 기술적 손실을 넘어 조직의 신뢰와 법적 책임으로 번집니다(1.1.3).",
+     fbRec:"회복 방법: 도입한 장비는 버릴 필요가 없습니다. 자산 목록을 뒤늦게라도 만들어 장비가 실제로 막는 위험과 막지 못하는 위험을 구분해 재배치하세요."},
+    {t:"환자 개인정보만 자산으로 보고, 나머지는 업체 책임으로 둔다",
+     d:"개인정보 항목만 목록화하고 시스템·계정·연계는 개발 업체의 영역으로 분리한다.",
+     q:1,delta:[-5,1,-3],
+     fbT:"책임 경계가 위험을 만들었습니다",
+     fbR:"개인정보 목록은 깔끔해졌지만, 연계 서버 계정이나 운영자 권한 같은 '개인정보로 가는 길'이 관리 밖에 남았습니다. 사고가 나면 환자와 감독기관은 업체가 아니라 병원을 봅니다. 위탁을 해도 책임까지 위탁되지는 않습니다.",
+     fbE:"정보보호의 범위는 개인정보 보호를 포함하지만 그보다 넓습니다(1.1.1). 자산은 데이터 그 자체뿐 아니라 데이터에 닿는 모든 경로와 수단을 포함해야 합니다.",
+     fbRec:"회복 방법: 업체와의 계약에 보안 요구사항과 점검 권한을 명시하고, 병원 자산 목록에 연계 경로와 계정을 다시 올려 관리 범위를 회복하세요."}
+  ]
+},
+{
+  sec:"1.2 보안의 목표 (CIA · 인증 · 프라이버시)",
+  title:"단계 2. 무엇이 무너지면 안 되는가 — CIA 영향 평가",
+  concept:"기밀성·무결성·가용성, 인증과 책임 추적성",
+  situation:[
+    "자산 목록이 정리되자 진료 부서와 영향 평가 회의를 열었습니다. 내과 과장은 \"검사 결과가 남에게 보이는 게 제일 무섭다\"고 하고, 응급실은 \"포털이 멈춰도 진료는 멈추면 안 된다\"고 합니다. 약제부는 처방 내역이 바뀌어 보이는 상황을 걱정합니다.",
+    "기밀성·무결성·가용성은 모두 중요하지만, 기능마다 무게가 다릅니다. 어디에 어떤 목표를 우선할지 정해야 인증 방식, 백업 수준, 장애 대응이 설계됩니다."
+  ],
+  evidence:[
+    {type:"report",head:"📋 기능별 영향 메모 (회의 기록)",tag:"보고서",body:
+      "<table><tr><th>기능</th><th>걱정되는 상황</th></tr>"+
+      "<tr><td>검사 결과 조회</td><td>타인에게 노출, 결과 수치 변조 표시</td></tr>"+
+      "<tr><td>처방 내역 조회</td><td>복용 정보 오표시로 인한 오복용</td></tr>"+
+      "<tr><td>예약 변경</td><td>예약 소실·중복, 외래 혼잡</td></tr>"+
+      "<tr><td>의료진 메시지</td><td>발신자 위장, 답변 기록 분쟁</td></tr></table>"},
+    {type:"mail",head:"✉ 환자 민원 담당 메일",tag:"메일",body:
+      "<p>\"고령 환자가 많아 로그인 절차가 복잡하면 문의 전화가 폭주할 수 있습니다. 반대로 너무 쉬우면 가족이 몰래 보는 문제도 생깁니다. 보호자 대리 조회는 동의 절차를 꼭 거치게 해 주세요.\"</p>"}
+  ],
+  question:"영향 평가의 결론을 어떻게 세우시겠습니까?",
+  choices:[
+    {t:"기밀성 최우선 — 모든 조회에 강한 인증과 암호화를 걸고, 편의는 후순위로 둔다",
+     d:"검사·처방·예약 모두 동일하게 최고 수준의 통제를 적용한다.",
+     q:2,delta:[7,-7,-3],
+     fbT:"안전하지만 무겁습니다 — 가용성과 편의가 대가를 치릅니다",
+     fbR:"정보 노출 위험은 크게 줄었지만, 고령 환자의 로그인 실패와 문의 전화가 늘고 예약 변경 같은 가벼운 기능까지 무거워졌습니다. 진료 부서에서 \"보안이 환자를 막는다\"는 불만이 나옵니다.",
+     fbE:"기밀성·무결성·가용성은 기능마다 요구 수준이 다릅니다(1.2.1). 일괄 최고 수준은 안전해 보이지만 가용성과 사용성을 갉아먹어 결국 우회 사용(비밀번호 공유 등)이라는 새 취약점을 부릅니다.",
+     fbRec:"회복 방법: 기능별 등급을 나눠 민감한 조회에만 강한 통제를 남기고, 예약 같은 기능은 절차를 가볍게 조정하면 균형을 되찾을 수 있습니다."},
+    {t:"기능별로 CIA 무게를 나눠 평가하고, 인증·기록 요구를 함께 정한다",
+     d:"검사·처방은 기밀성·무결성, 예약은 가용성·무결성, 메시지는 인증·책임 추적성을 우선으로 등급화한다.",
+     q:3,delta:[8,4,4],
+     fbT:"균형 잡힌 평가입니다 — 설계의 기준이 생겼습니다",
+     fbR:"기능별 등급표가 만들어지자 인증 강도, 백업 주기, 장애 시 대체 절차를 기능마다 다르게 설계할 수 있게 됐습니다. 진료 부서도 자기 걱정이 반영된 것을 확인하고 협조적이 됐습니다.",
+     fbE:"보안 목표는 CIA에 인증·부인 방지·프라이버시·책임 추적성까지 확장됩니다(1.2.2, 1.2.3). 메시지 발신자 확인과 기록 보존은 분쟁 시 병원을 지키는 장치입니다. 영향 평가는 '전부 중요'가 아니라 '어디에 무엇이 더 중요한가'를 정하는 일입니다.",
+     fbRec:""},
+    {t:"가용성 최우선 — 포털이 절대 멈추지 않게 하고, 인증은 간편하게 둔다",
+     d:"전화번호와 생년월일만으로 조회할 수 있게 해 접근성을 극대화한다.",
+     q:0,delta:[-11,5,-5],
+     fbT:"문이 너무 가볍습니다 — 남의 기록이 열립니다",
+     fbR:"접근성은 좋아졌지만, 아는 정보만으로 타인의 검사 결과를 볼 수 있는 구조가 됐습니다. 시범 운영 중 가족 간 무단 조회 민원이 접수됐고, 언론에 알려지면 병원 신뢰에 큰 타격이 예상됩니다.",
+     fbE:"가용성은 중요하지만 기밀성을 희생해 얻는 가용성은 오래가지 못합니다. 특히 건강정보는 프라이버시 침해의 파장이 큰 민감정보입니다(1.2.3). 인증은 '본인인가'를 확인하는 최소한의 문입니다(1.2.2).",
+     fbRec:"회복 방법: 본인인증을 강화하고 보호자 대리는 명시적 동의 절차로 분리하세요. 시범 단계에서 발견한 것이 다행입니다."},
+    {t:"영향 평가는 생략하고 업체의 표준 설정을 그대로 쓴다",
+     d:"타 병원에서 쓴 설정이니 우리 병원에도 맞을 것이라 보고 일정을 아낀다.",
+     q:1,delta:[-5,2,-2],
+     fbT:"남의 기준은 우리 환자를 모릅니다",
+     fbR:"일정은 아꼈지만, 우리 병원의 고령 환자 비중과 보호자 대리 조회 관행이 반영되지 않아 오픈 직전 설정 재검토가 필요해졌습니다. 왜 이 수준인지 설명할 근거도 없어 경영진 보고에서 막힙니다.",
+     fbE:"영향 평가는 조직의 맥락을 반영하는 과정입니다. 표준 설정은 출발점일 뿐, 어떤 자산에 어떤 목표가 중요한지는 조직이 스스로 정해야 합니다(1.2, 1.3.1).",
+     fbRec:"회복 방법: 늦게라도 기능별 등급표를 만들어 업체 설정과 대조하세요. 차이가 나는 항목만 조정하면 됩니다."}
+  ]
+},
+{
+  sec:"1.3.2 위협과 취약점의 구분 · 1.3.3 위험 평가",
+  title:"단계 3. 위협인가, 취약점인가 — 위험 분석 워크숍",
+  concept:"위협·취약점·위험의 관계, 위험 평가",
+  situation:[
+    "위험 분석 워크숍에서 부서마다 걱정이 쏟아집니다. \"해커가 공격하면 어쩌죠?\" \"운영자 계정 비밀번호가 너무 단순해요.\" \"업체 직원이 퇴사했는데 계정이 남아 있대요.\" \"환자가 비밀번호를 가족과 공유해요.\"",
+    "이 걱정들을 위협과 취약점으로 구분하고, 자산과 연결해 위험의 크기를 매겨야 대책의 우선순위가 나옵니다. 구분이 흐리면 대책도 흐려집니다."
+  ],
+  evidence:[
+    {type:"config",head:"⚙ 계정 설정 점검 결과",tag:"설정",body:
+      "<pre>운영자 계정: 12개 (퇴사한 업체 직원 계정 2개 포함)\n비밀번호 정책: 6자 이상, 변경 주기 없음\n환자 계정 잠금: 실패 횟수 제한 없음\n연계 API 키: 개발·운영 환경 동일 키 사용</pre>"},
+    {type:"alert",head:"⚠ 외부 환경 동향 메모",tag:"경보",body:
+      "<ul><li>의료기관을 노린 랜섬웨어와 정보 탈취 시도가 늘고 있다는 업계 공유 정보</li><li>유출된 계정 정보를 대입해 보는 자동화 로그인 시도가 포털 서비스 전반에서 관찰됨</li><li>환자를 사칭한 전화·문자 사기가 지역 사회에서 증가</li></ul>"}
+  ],
+  question:"이 걱정들을 어떻게 정리해 위험 평가로 연결하시겠습니까?",
+  choices:[
+    {t:"전부 '해킹 위험'으로 묶어 하나의 큰 위험으로 보고한다",
+     d:"구분 없이 위험도를 '높음'으로 매기고 경영진에 알린다.",
+     q:1,delta:[-4,0,-4],
+     fbT:"뭉뚱그린 위험은 대책으로 이어지지 않습니다",
+     fbR:"경영진은 \"그래서 뭘 하면 되느냐\"고 되물었고, 답이 막혔습니다. 위협과 취약점이 섞여 있어 어떤 조치가 어떤 위험을 줄이는지 설명할 수 없었습니다.",
+     fbE:"위험은 자산에 위협이 취약점을 통해 작용할 때 생깁니다. 위협(공격자, 랜섬웨어 유행)은 우리가 없앨 수 없지만, 취약점(퇴사자 계정, 약한 비밀번호 정책)은 줄일 수 있습니다(1.3.2). 구분해야 대책이 보입니다.",
+     fbRec:"회복 방법: 걱정 목록을 자산-위협-취약점 세 칸으로 다시 나눠 적어 보세요. 그 자체로 우선순위가 드러납니다."},
+    {t:"위협과 취약점을 구분하고 자산별로 위험도를 매긴다",
+     d:"공격 동향은 위협으로, 계정·설정 문제는 취약점으로 분류해 발생 가능성과 영향으로 우선순위를 정한다.",
+     q:3,delta:[9,2,4],
+     fbT:"위험의 지도가 그려졌습니다",
+     fbR:"퇴사자 계정과 잠금 없는 환자 로그인이 '발생 가능성 높음 × 영향 큼'으로 최우선에 올랐고, 당장 고칠 수 있는 항목부터 처리 일정이 잡혔습니다. 경영진 보고에서도 근거를 갖고 설명할 수 있게 됐습니다.",
+     fbE:"위험 평가의 핵심은 위협과 취약점을 구분해 자산과 연결하는 것입니다(1.3.2, 1.3.3). 위협은 환경의 문제, 취약점은 우리의 문제입니다. 우리가 통제할 수 있는 취약점부터 줄이는 것이 위험 관리의 기본기입니다.",
+     fbRec:""},
+    {t:"위협이 크니 포털 도입 자체를 무기한 연기하자고 제안한다",
+     d:"의료기관 공격이 늘어나는 시기이므로 오픈을 미루는 것이 안전하다고 본다.",
+     q:1,delta:[3,-9,-6],
+     fbT:"위험 회피도 선택지이지만, 대가가 큽니다",
+     fbR:"포털이 없으면 포털 위험도 없지만, 환자는 여전히 전화와 방문으로 결과를 확인해야 하고 경영진의 디지털 전환 계획이 멈춥니다. 연기 기간 동안 취약점이 저절로 사라지지도 않습니다.",
+     fbE:"회피는 정당한 위험 처리 방법 중 하나입니다(1.3.3). 다만 사업 목적 자체를 포기하는 선택이므로, 위험의 크기와 사업 가치를 함께 놓고 경영진이 결정할 사안입니다. 담당자의 일은 그 판단을 가능하게 하는 분석을 내놓는 것입니다.",
+     fbRec:"회복 방법: 전면 연기 대신, 민감 기능(검사 결과 조회)만 단계적으로 여는 절충안을 분석해 다시 제안할 수 있습니다."},
+    {t:"취약점 목록만 고치고 위협 동향은 무시한다",
+     d:"계정과 설정 문제만 정비하면 충분하다고 보고 외부 동향은 참고하지 않는다.",
+     q:2,delta:[5,1,-1],
+     fbT:"절반은 맞습니다 — 그러나 위협을 모르면 우선순위가 어긋납니다",
+     fbR:"계정 정리는 잘 됐지만, 자동화 로그인 시도와 환자 사칭 사기 같은 실제 위협 흐름을 반영하지 않아 로그인 방어와 환자 안내 문구가 뒤늦게 추가됐습니다.",
+     fbE:"취약점을 줄이는 것이 중심이지만, 어떤 취약점이 실제로 노려지는지는 위협 동향이 알려 줍니다(1.3.2). 위협 정보는 우선순위와 탐지 설계의 나침반입니다.",
+     fbRec:"회복 방법: 업계 공유 정보와 감독기관 공지를 정기적으로 확인하는 절차를 운영 계획에 넣으면 됩니다."}
+  ]
+},
+{
+  sec:"1.4 공격자와 공격 과정 (킬 체인 · MITRE ATT&CK)",
+  title:"단계 4. 공격은 어떻게 들어오는가 — 의심 정황 분석",
+  concept:"공격자 유형과 동기, 사이버 킬 체인, ATT&CK 개요",
+  situation:[
+    "시범 운영 둘째 주, 이상한 정황이 겹쳐 보고됐습니다. 원무과 직원 몇 명이 \"포털 공지를 사칭한 메일\"을 받았고, 같은 날 밤 환자 계정 로그인 실패가 평소의 수십 배로 치솟았습니다. 아직 침해가 확인된 것은 아닙니다.",
+    "이 정황이 공격 과정의 어느 단계인지, 공격자가 무엇을 노리는지 읽어 내야 대응의 범위와 속도가 정해집니다. 과잉 대응도, 과소 대응도 비용입니다."
+  ],
+  evidence:[
+    {type:"mail",head:"✉ 사칭 의심 메일 (직원 신고)",tag:"메일",body:
+      "<p>제목: [포털 공지] 시스템 점검으로 재로그인이 필요합니다</p><p>본문 요지: 링크를 눌러 직원 계정으로 다시 로그인하라는 안내. 발신 도메인이 병원 도메인과 한 글자 다름. 링크를 누른 직원은 아직 확인되지 않음.</p>"},
+    {type:"log",head:"🧾 포털 인증 로그 요약 (가상)",tag:"로그",body:
+      "<pre>23:10~23:40 로그인 실패 4,812건 (평소 시간당 약 60건)\n실패 계정: 서로 다른 환자 계정 3,900여 개에 분산\n성공 로그인: 평소 수준, 특이 계정 없음\n출발지: 해외 주소 대역 다수, 짧은 간격 반복</pre>"}
+  ],
+  question:"이 정황을 어떻게 해석하고 대응하시겠습니까?",
+  choices:[
+    {t:"침해가 확인되지 않았으니 평소처럼 지켜본다",
+     d:"성공한 이상 로그인이 없으므로 경보를 닫고 정기 점검 때 다시 본다.",
+     q:0,delta:[-10,2,-4],
+     fbT:"공격의 초입을 놓쳤습니다",
+     fbR:"며칠 뒤 사칭 메일 링크를 누른 직원 계정으로 내부 시스템 접속 시도가 확인됐습니다. 초기 정황을 닫아 버린 탓에 대응이 늦어졌고, 조사 범위가 크게 넓어졌습니다.",
+     fbE:"공격은 정찰·침투·확산 같은 단계로 진행됩니다(1.4.2 킬 체인). 사칭 메일과 계정 대입 시도는 초기 단계의 신호입니다. 이 단계에서 끊으면 피해와 비용이 가장 작습니다. '확인된 침해 없음'과 '위험 없음'은 다릅니다.",
+     fbRec:"회복 방법: 지금이라도 해당 직원 계정의 비밀번호를 바꾸고 접속 기록을 전수 확인하며, 사칭 메일 신고 절차를 전 직원에게 다시 안내하세요."},
+    {t:"공격 초기 단계로 보고, 계정 보호와 직원 안내를 즉시 시행한다",
+     d:"로그인 실패 제한·이상 탐지 강화, 사칭 메일 공지와 신고 창구 안내, 관련 계정 점검을 병행한다.",
+     q:3,delta:[9,-2,5],
+     fbT:"초기 단계에서 끊었습니다",
+     fbR:"로그인 시도 제한과 이상 행위 경보가 걸리자 자동화 시도는 곧 잦아들었고, 사칭 메일을 받은 직원들의 신고가 모여 링크를 누른 인원을 빠르게 특정해 계정을 보호했습니다. 진료 업무에는 영향이 없었습니다.",
+     fbE:"킬 체인의 앞단(정찰·전달·침투)에서 막을수록 뒤 단계(확산·정보 반출)로 갈 기회가 사라집니다(1.4.2). MITRE ATT&CK 같은 프레임워크는 관찰된 행위를 전술·기법으로 분류해 대응과 탐지 규칙 설계에 쓰입니다(1.4.3). 공격자의 동기(금전, 정보 탈취)를 읽으면 다음 표적도 예측할 수 있습니다(1.4.1).",
+     fbRec:""},
+    {t:"포털 전체를 즉시 중단하고 무기한 점검에 들어간다",
+     d:"원인이 밝혀질 때까지 환자 포털 서비스를 내린다.",
+     q:1,delta:[4,-11,-5],
+     fbT:"공격보다 대응이 더 큰 피해를 만들었습니다",
+     fbR:"포털 중단으로 예약 변경과 결과 조회가 막혀 원무과 전화가 폭주했고, 환자 불만이 커졌습니다. 정작 공격 시도는 계정 보호 조치만으로 막을 수 있는 수준이었습니다.",
+     fbE:"가용성도 보안 목표입니다(1.2.1). 대응 수위는 정황의 단계와 영향에 비례해야 합니다. 전면 중단은 확산이 확인되는 등 영향이 클 때의 카드입니다.",
+     fbRec:"회복 방법: 서비스를 단계적으로 재개하면서 로그인 보호 조치를 유지하고, 중단 기준을 사전에 정해 두면 다음에는 흔들리지 않습니다."},
+    {t:"해외 접속을 전부 차단하면 끝난다고 보고 그것만 시행한다",
+     d:"출발지가 해외 대역이므로 해외 IP 전체를 막는다.",
+     q:2,delta:[4,-3,0],
+     fbT:"일부는 막았지만, 본질은 계정입니다",
+     fbR:"자동화 시도는 줄었지만 해외 거주 환자와 보호자의 접속까지 막혀 민원이 생겼고, 국내 경유 시도에는 여전히 취약합니다. 사칭 메일 쪽 대응도 빠져 있습니다.",
+     fbE:"공격자의 출발지는 쉽게 바뀝니다. 계정 자체를 지키는 조치(실패 제한, 다단계 인증, 이상 탐지)가 근본 방어이며, 접속 차단은 보조 수단입니다. 공격 과정 전체를 놓고 어느 지점을 막을지 설계해야 합니다(1.4.2).",
+     fbRec:"회복 방법: 차단은 위험 대역 중심으로 좁히고, 계정 보호 조치와 직원 안내를 함께 시행해 방어의 중심을 옮기세요."}
+  ]
+},
+
+{
+  sec:"1.3.3 위험 처리 (회피·완화·전가·수용)",
+  title:"단계 5. 예산은 한정되어 있다 — 대책 패키지 선택",
+  concept:"위험 처리 전략의 조합, 비용 대비 효과",
+  situation:[
+    "위험 평가 결과, 우선순위가 높은 위험이 다섯 가지로 정리됐습니다. 그런데 보안 예산은 신청액의 절반만 승인됐습니다. 모든 대책을 다 살 수는 없습니다.",
+    "재무팀은 \"가장 비싼 장비 하나를 사면 되는 것 아니냐\"고 하고, 진료 부서는 \"업무가 늘어나는 대책은 곤란하다\"고 합니다. 위험마다 회피·완화·전가·수용 중 무엇으로 처리할지 조합을 설계해야 합니다."
+  ],
+  evidence:[
+    {type:"report",head:"📋 위험 등록부 (상위 5건)",tag:"보고서",body:
+      "<table><tr><th>위험</th><th>크기</th></tr>"+
+      "<tr><td>환자 계정 도용으로 검사 결과 노출</td><td>높음</td></tr>"+
+      "<tr><td>연계 API 오남용으로 대량 조회</td><td>높음</td></tr>"+
+      "<tr><td>운영자·업체 계정 관리 부실</td><td>중간~높음</td></tr>"+
+      "<tr><td>포털 장애로 예약 업무 마비</td><td>중간</td></tr>"+
+      "<tr><td>사고 시 배상·복구 비용 부담</td><td>중간</td></tr></table>"},
+    {type:"memo",head:"🗒 예산 심의 메모",tag:"메모",body:
+      "<p>\"승인 예산으로 가능한 조합 예시: (가) 고가 통합 보안 장비 1식, (나) 다단계 인증+API 호출 제한+계정 관리 체계+백업 보강, (다) 사이버 보험 가입+기본 조치. 보험은 사고 예방이 아니라 비용 전가 수단임을 유의.\"</p>"}
+  ],
+  question:"한정된 예산을 어떻게 배분하시겠습니까?",
+  choices:[
+    {t:"고가 통합 보안 장비 하나에 예산을 집중한다",
+     d:"성능이 검증된 장비가 여러 위험을 한 번에 막아 줄 것으로 기대한다.",
+     q:1,delta:[-3,0,-7],
+     fbT:"장비 하나로 계정과 절차의 구멍은 메워지지 않습니다",
+     fbR:"장비는 네트워크 공격 탐지에는 강했지만, 환자 계정 도용과 퇴사자 계정 같은 상위 위험은 그대로 남았습니다. 예산을 다 쓴 뒤라 추가 조치는 다음 해로 밀렸습니다.",
+     fbE:"위험 처리의 중심은 위험별 완화 조치입니다(1.3.3). 대책은 위험 등록부의 항목과 하나씩 대응시켜야 하며, '비싼 장비 = 높은 보안'이라는 등식은 성립하지 않습니다.",
+     fbRec:"회복 방법: 장비 기능을 최대한 활용하되, 비용이 거의 들지 않는 계정 정리와 설정 변경부터 즉시 시행해 남은 위험을 줄이세요."},
+    {t:"위험별로 완화·전가·수용을 조합해 배분한다",
+     d:"계정 도용·API 오남용은 기술 조치로 완화, 사고 비용은 보험으로 일부 전가, 낮은 위험은 기록 후 수용한다.",
+     q:3,delta:[9,3,6],
+     fbT:"위험 처리의 정석입니다",
+     fbR:"다단계 인증과 API 호출 제한, 계정 관리 체계, 백업 보강이 상위 위험을 직접 줄였고, 보험으로 사고 시 비용 부담의 일부를 전가했습니다. 수용하기로 한 낮은 위험은 등록부에 근거와 함께 기록되어 경영진 승인을 받았습니다.",
+     fbE:"위험 처리는 회피·완화·전가·수용의 조합입니다(1.3.3). 전가(보험·위탁)는 비용을 옮길 뿐 위험 자체를 없애지 못하고, 수용은 '모르고 방치'가 아니라 크기를 알고 기록·승인하는 결정입니다.",
+     fbRec:""},
+    {t:"전부 보험으로 처리하고 기술 조치는 최소로 둔다",
+     d:"사고가 나도 보험이 배상하므로 예방 투자를 줄여 예산을 아낀다.",
+     q:0,delta:[-10,1,-5],
+     fbR:"보험금은 배상 비용의 일부를 메워 줄 뿐, 검사 결과가 노출된 환자의 신뢰와 병원 평판은 되돌려 주지 않습니다. 감독기관 조사와 언론 보도 앞에서는 '예방 조치를 하지 않았다'는 사실 자체가 문제가 됩니다.",
+     fbT:"전가는 예방이 아닙니다",
+     fbE:"전가는 재무적 충격을 나누는 수단이지, 기밀성·무결성 침해를 막지 못합니다(1.3.3). 특히 건강정보 유출은 금전으로 환산되지 않는 피해가 큽니다(1.1.3).",
+     fbRec:"회복 방법: 보험은 유지하되, 계정 보호와 API 제한 같은 핵심 완화 조치를 예산 재배정으로 복원하세요."},
+    {t:"예산이 부족하니 대책을 내년으로 미루고 일단 오픈한다",
+     d:"오픈 일정을 지키고, 보안 보강은 운영하면서 순차적으로 한다.",
+     q:0,delta:[-11,3,-8],
+     fbT:"알고도 여는 문은 책임이 따릅니다",
+     fbR:"위험 등록부에 '높음'으로 적힌 위험을 안고 오픈한 사실이 기록으로 남았습니다. 사고가 나면 '알면서도 조치하지 않았다'는 판단이 되어 법적·사회적 책임이 무거워집니다.",
+     fbE:"수용은 위험의 크기가 감내할 수준일 때 근거를 갖고 결정하는 것입니다(1.3.3). 높은 위험의 무대책 오픈은 수용이 아니라 방치입니다. 일정과 위험이 충돌하면, 기능을 단계적으로 여는 회피·완화 조합을 먼저 검토해야 합니다.",
+     fbRec:"회복 방법: 검사 결과 조회 같은 민감 기능만 늦춰 열고, 그 사이 핵심 조치를 갖추는 단계적 오픈으로 전환하세요."}
+  ]
+},
+{
+  sec:"1.5 보안 설계 원칙 (최소 권한 · 심층 방어 · 제로 트러스트)",
+  title:"단계 6. 업체 설계를 검토하라 — 설계 원칙 심사",
+  concept:"최소 권한, 심층 방어, 제로 트러스트, Security by Design",
+  situation:[
+    "개발 업체가 최종 설계안을 가져왔습니다. 편의성을 내세운 설계에는 몇 가지 눈에 띄는 지점이 있습니다. 연계 서버는 EMR 전체 조회 권한을 갖고, 운영자는 공용 관리자 계정을 함께 쓰며, \"내부망이니까 안전하다\"는 이유로 연계 구간 암호화와 접근 기록이 빠져 있습니다.",
+    "설계 단계에서 고치는 비용은 운영 단계에서 고치는 비용보다 훨씬 쌉니다. 설계 원칙이라는 체로 이 안을 걸러야 합니다."
+  ],
+  evidence:[
+    {type:"config",head:"⚙ 업체 설계안 발췌",tag:"설정",body:
+      "<pre>연계 서버 권한: EMR 전체 테이블 조회 가능\n운영자 계정: 공용 관리자 계정 1개 공동 사용\n연계 구간: 내부망이라 암호화·접근 기록 생략\n환자 인증: 로그인 후 세션 무기한 유지\n백업: 포털 DB 일 1회, 복원 시험 계획 없음</pre>"},
+    {type:"mail",head:"✉ 업체 담당자 메일",tag:"메일",body:
+      "<p>\"요청하신 대로 편의를 최우선으로 설계했습니다. 권한을 나누고 기록을 남기면 개발 기간이 늘어나는데, 내부망 구간까지 그렇게까지 해야 할까요? 다른 병원도 비슷하게 운영합니다.\"</p>"}
+  ],
+  question:"설계안에 어떻게 대응하시겠습니까?",
+  choices:[
+    {t:"일정과 편의를 위해 설계안을 그대로 승인한다",
+     d:"내부망은 신뢰할 수 있다는 업체 설명을 받아들인다.",
+     q:0,delta:[-11,3,-4],
+     fbT:"한 곳이 뚫리면 전부 열리는 구조입니다",
+     fbR:"포털이 침해되면 전체 조회 권한을 가진 연계 서버를 타고 EMR 전체가 노출될 수 있는 구조가 됐습니다. 공용 계정 때문에 누가 무엇을 했는지도 추적할 수 없습니다.",
+     fbE:"최소 권한 원칙은 각 구성 요소에 꼭 필요한 권한만 주는 것입니다(1.5.1). '내부망이니까 안전하다'는 경계 기반 사고는 제로 트러스트가 경계하는 바로 그 가정입니다(1.5.3). 책임 추적성(1.2.3)도 공용 계정 앞에서는 무너집니다.",
+     fbRec:"회복 방법: 오픈 전이라도 연계 권한 축소와 개인별 운영자 계정 전환은 설정 변경 수준에서 가능합니다. 가장 큰 구멍부터 막으세요."},
+    {t:"설계 원칙을 근거로 수정을 요구한다",
+     d:"연계 권한 최소화, 개인별 계정, 구간 암호화·접근 기록, 세션 만료, 복원 시험을 설계 조건으로 제시한다.",
+     q:3,delta:[10,-2,3],
+     fbT:"Security by Design의 실천입니다",
+     fbR:"개발 기간이 조금 늘었지만, 포털이 침해돼도 닿을 수 있는 범위가 환자 본인 정보 조회로 제한되는 구조가 됐습니다. 업체도 원칙을 근거로 한 요구에는 반박하기 어려워 설계를 수정했습니다.",
+     fbE:"최소 권한(1.5.1), 심층 방어(1.5.2), 제로 트러스트와 Security by Design(1.5.3)은 설계 단계의 판단 기준입니다. 하나의 통제가 뚫려도 다음 통제가 버티는 구조, 내부든 외부든 매번 확인하는 구조가 목표입니다. 설계에서 고치는 것이 가장 쌉니다.",
+     fbRec:""},
+    {t:"암호화만 추가하고 권한 구조는 그대로 둔다",
+     d:"눈에 보이는 구간 암호화만 보완해 절충한다.",
+     q:2,delta:[4,1,0],
+     fbT:"절반의 방어입니다",
+     fbR:"전송 구간은 보호됐지만, 전체 조회 권한과 공용 계정이라는 더 큰 구멍이 남았습니다. 암호화는 '오가는 길'을 지킬 뿐, '도착한 뒤의 권한'을 줄여 주지는 않습니다.",
+     fbE:"심층 방어는 서로 다른 층의 통제를 겹치는 것입니다(1.5.2). 한 층만 보강하면 그 층을 우회하는 공격에 그대로 노출됩니다. 권한 최소화는 그중에서도 파급 범위를 결정하는 핵심 층입니다.",
+     fbRec:"회복 방법: 연계 권한 축소와 개인별 계정을 다음 보완 과제로 일정에 못 박아 두세요."},
+    {t:"업체를 교체하자고 제안한다",
+     d:"보안 인식이 낮은 업체와는 함께할 수 없다고 판단한다.",
+     q:1,delta:[2,-8,-6],
+     fbT:"문제는 업체가 아니라 요구사항의 부재일 수 있습니다",
+     fbR:"업체 교체 논의로 프로젝트가 수개월 지연됐습니다. 그런데 새 업체에게도 보안 요구사항을 명시하지 않으면 같은 설계가 돌아옵니다. 병원이 기준을 제시하지 않은 것이 근본 원인이었습니다.",
+     fbE:"Security by Design은 발주자가 설계 원칙을 요구사항으로 명시할 때 작동합니다(1.5.3). 원칙을 계약과 설계 조건에 넣는 것이 담당자의 역할입니다.",
+     fbRec:"회복 방법: 현 업체에 설계 원칙 기반 요구사항을 문서로 제시하고, 이행 여부를 검수 조건으로 삼아 프로젝트를 되돌리세요."}
+  ]
+},
+{
+  sec:"1.6 보안 정책과 표준 개관",
+  title:"단계 7. 운영의 규칙을 세워라 — 정책·표준·절차 정비",
+  concept:"정책·표준·절차·지침의 구분, ISMS-P·ISO/IEC 27001·NIST 개관",
+  situation:[
+    "오픈이 가까워지자 운영 준비 점검에서 빈틈이 드러났습니다. 계정 발급 기준은 담당자마다 다르고, 사고가 나면 누구에게 어떻게 알릴지 정해진 문서가 없으며, 업체 점검 권한도 계약에 없습니다.",
+    "기술 조치는 갖춰졌지만, 그것을 매일 굴리는 규칙이 없으면 보안은 사람에 의존하게 됩니다. 정책 체계를 어떻게 세울지 결정할 차례입니다."
+  ],
+  evidence:[
+    {type:"report",head:"📋 운영 준비 점검표 (발췌)",tag:"보고서",body:
+      "<table><tr><th>항목</th><th>상태</th></tr>"+
+      "<tr><td>정보보호 정책 문서</td><td>없음 (구두 지시로 운영)</td></tr>"+
+      "<tr><td>계정 발급·회수 절차</td><td>담당자별 상이</td></tr>"+
+      "<tr><td>사고 대응 연락 체계</td><td>미정</td></tr>"+
+      "<tr><td>업체 보안 점검 조항</td><td>계약에 없음</td></tr>"+
+      "<tr><td>개인정보 처리 방침 공개</td><td>초안 작성 중</td></tr></table>"},
+    {type:"memo",head:"🗒 경영기획팀 메모",tag:"메모",body:
+      "<p>\"병원이 ISMS-P 인증을 준비 중이라는 소식이 있습니다. 포털 운영 규칙도 인증 기준에 맞춰 두면 나중에 두 번 일하지 않을 것 같습니다. 다만 문서 작업이 오픈 일정을 잡아먹지는 않게 해 주세요.\"</p>"}
+  ],
+  question:"정책 체계를 어떻게 정비하시겠습니까?",
+  choices:[
+    {t:"문서는 오픈 뒤에 천천히 만든다",
+     d:"지금은 서비스 오픈에 집중하고 규칙은 운영하면서 정리한다.",
+     q:1,delta:[-6,3,-3],
+     fbT:"규칙 없는 운영은 사고 때 드러납니다",
+     fbR:"오픈 후 첫 장애 때 연락 체계가 없어 대응이 늦어졌고, 퇴사자 계정 회수도 담당자 기억에 의존하는 상태가 이어졌습니다. 문서를 미룬 대가는 운영 부담으로 돌아왔습니다.",
+     fbE:"정책·표준·절차·지침은 기술 통제를 지속 가능하게 만드는 뼈대입니다(1.6.1). 특히 사고 대응 절차와 계정 생애주기 절차는 오픈 전에 있어야 하는 최소한입니다.",
+     fbRec:"회복 방법: 사고 연락 체계와 계정 절차 두 가지만이라도 즉시 문서화하고, 나머지는 기한을 정해 순차 정비하세요."},
+    {t:"정책-표준-절차-지침으로 나눠 핵심부터 정비하고 인증 체계와 연결한다",
+     d:"정책으로 방향을 선언하고, 계정·사고 대응 절차를 표준화하며, ISMS-P 기준과 대조해 빈틈을 관리한다.",
+     q:3,delta:[8,2,6],
+     fbT:"운영이 사람에서 체계로 옮겨 갔습니다",
+     fbR:"정책 문서 한 장이 방향을 잡고, 계정 발급·회수 절차와 사고 대응 연락 체계가 표준화됐습니다. ISMS-P 기준과 대조한 덕분에 인증 준비와 포털 운영이 한 방향으로 정렬됐고, 경영진도 체계를 갖추는 모습에 신뢰를 보냈습니다.",
+     fbE:"정책(무엇을 지킬 것인가), 표준(어느 수준으로), 절차(어떤 순서로), 지침(구체적 방법)은 층위가 다릅니다(1.6.1). NIST·ISO/IEC 27001·ISMS-P 같은 프레임워크는 빠뜨린 영역이 없는지 대조하는 지도 역할을 합니다(1.6.2).",
+     fbRec:""},
+    {t:"타 병원 정책 문서를 그대로 가져와 병원 이름만 바꾼다",
+     d:"검증된 문서를 재활용해 시간을 아낀다.",
+     q:1,delta:[-4,2,-4],
+     fbT:"문서는 있는데 우리 운영과 맞지 않습니다",
+     fbR:"문서 속 조직명과 절차가 실제 병원 운영과 달라 직원들이 문서를 신뢰하지 않게 됐고, 점검 때 '문서와 실제가 다르다'는 지적을 받았습니다.",
+     fbE:"정책 체계의 가치는 문서의 존재가 아니라 실제 운영과의 일치에 있습니다(1.6.1). 남의 문서는 참고 자료일 뿐, 우리 자산과 절차에 맞게 다시 써야 합니다.",
+     fbRec:"회복 방법: 가져온 문서를 뼈대로 삼되, 조직·절차·연락 체계를 실제 운영에 맞게 전면 대조해 고치세요."},
+    {t:"인증 취득 자체를 목표로 삼아 문서 정비에 전력을 쏟는다",
+     d:"ISMS-P 인증을 받으면 보안이 완성된다고 보고 오픈보다 인증 준비를 앞세운다.",
+     q:2,delta:[4,-5,1],
+     fbT:"인증은 수단이지 목적이 아닙니다",
+     fbR:"문서 품질은 좋아졌지만 오픈 일정이 밀리고 진료 부서의 피로가 커졌습니다. 인증 기준 충족과 실제 위험 감소가 항상 같은 방향은 아니라는 점도 드러났습니다.",
+     fbE:"프레임워크와 인증은 관리체계를 점검하는 도구입니다(1.6.2). 목적은 위험을 줄이는 것이며, 인증은 그 과정의 부산물로 따라오는 것이 건강합니다.",
+     fbRec:"회복 방법: 인증 준비는 포털 운영 정비와 병행하는 일정으로 되돌리고, 위험 등록부의 상위 항목부터 닫아 나가세요."}
+  ]
+},
+{
+  sec:"1.3.3 위험 처리 · 1.6 정책과 거버넌스 (종합)",
+  title:"단계 8. 경영진 앞에 서다 — 잔여 위험 보고와 오픈 결정",
+  concept:"잔여 위험, 위험 수용의 승인, 보안 거버넌스",
+  situation:[
+    "오픈 결정 회의. 대책이 적용된 뒤에도 위험은 0이 되지 않았습니다. 환자 계정 도용 가능성은 줄었지만 남아 있고, 고령 환자의 인증 어려움, 업체 인력 교체 시 계정 관리 같은 잔여 위험이 등록부에 정리되어 있습니다.",
+    "경영진은 묻습니다. \"그래서, 안전한 겁니까? 열어도 됩니까?\" 이 질문에 어떻게 답하느냐가 정보보호 담당자로서의 마지막 시험입니다."
+  ],
+  evidence:[
+    {type:"report",head:"📋 잔여 위험 요약 (대책 적용 후)",tag:"보고서",body:
+      "<table><tr><th>잔여 위험</th><th>수준</th><th>감시 방법</th></tr>"+
+      "<tr><td>환자 계정 도용 시도</td><td>중간</td><td>이상 로그인 탐지·경보</td></tr>"+
+      "<tr><td>고령 환자 인증 실패·민원</td><td>중간</td><td>민원 지표, 대면 지원 창구</td></tr>"+
+      "<tr><td>업체 인력 교체 시 계정 잔존</td><td>낮음~중간</td><td>분기별 계정 점검</td></tr>"+
+      "<tr><td>포털 장애</td><td>낮음</td><td>백업·복원 시험, 대체 절차</td></tr></table>"},
+    {type:"memo",head:"🗒 회의 안건 메모",tag:"메모",body:
+      "<p>\"결정 사항: 포털 오픈 여부와 범위, 잔여 위험 수용 승인, 운영 중 보안 지표 보고 주기. 결정은 회의록에 기록되어 책임 소재가 남습니다.\"</p>"}
+  ],
+  question:"경영진에게 어떻게 보고하고 어떤 결정을 제안하시겠습니까?",
+  choices:[
+    {t:"\"완전히 안전합니다\"라고 보고하고 전면 오픈을 제안한다",
+     d:"경영진을 안심시켜 일정을 확정한다.",
+     q:0,delta:[-6,2,-9],
+     fbT:"지킬 수 없는 약속입니다",
+     fbR:"오픈 후 계정 도용 시도가 실제로 발생하자, \"완전히 안전하다던 보고는 무엇이었냐\"는 질책이 돌아왔습니다. 보안 담당자의 신뢰는 한 번의 과장으로 크게 손상됩니다.",
+     fbE:"위험은 줄일 수 있어도 0으로 만들 수는 없습니다. 잔여 위험을 숨기는 보고는 경영진의 의사결정을 왜곡하고, 사고 시 책임 문제로 되돌아옵니다(1.3.3).",
+     fbRec:"회복 방법: 잔여 위험과 감시 계획을 솔직히 다시 보고하고, 지표 기반 정기 보고로 신뢰를 회복하세요."},
+    {t:"잔여 위험과 감시 계획을 제시하고, 수용 승인을 받아 단계적 오픈을 제안한다",
+     d:"남은 위험의 크기와 근거, 지표 보고 주기를 제시해 경영진이 결정하게 한다.",
+     q:3,delta:[7,5,9],
+     fbT:"위험 관리 의사결정의 완성입니다",
+     fbR:"경영진은 잔여 위험을 이해한 상태에서 수용을 승인했고, 예약·메시지부터 열고 검사 결과 조회는 지표를 보며 확대하는 단계적 오픈이 결정됐습니다. 회의록에 근거와 책임이 남아, 이후 운영도 흔들리지 않습니다.",
+     fbE:"위험 수용은 경영진의 결정이며, 담당자의 일은 그 결정을 가능하게 하는 정직한 분석과 감시 계획을 내놓는 것입니다(1.3.3, 1.6). 보안은 기술 부서의 일이 아니라 조직 거버넌스의 일부입니다.",
+     fbRec:""},
+    {t:"위험이 남아 있으니 오픈을 전면 보류하자고만 주장한다",
+     d:"잔여 위험이 0이 될 때까지 열지 않는 것이 담당자의 책무라고 본다.",
+     q:1,delta:[3,-8,-5],
+     fbT:"0의 위험을 기다리면 아무것도 열 수 없습니다",
+     fbR:"경영진은 \"그럼 언제 열 수 있느냐\"고 물었고, 답이 없었습니다. 위험을 이유로만 막는 담당자는 의사결정 자리에서 배제되기 쉽고, 사업 부서는 보안을 우회하려 듭니다.",
+     fbE:"보안의 목표는 위험 제거가 아니라 조직이 감내할 수준으로 관리하는 것입니다(1.3.3). 대안 없는 반대는 거버넌스가 아닙니다. 단계적 오픈, 기능 제한, 감시 강화 같은 선택지를 함께 제시해야 합니다.",
+     fbRec:"회복 방법: 잔여 위험별로 감시·완화 계획을 붙여 단계적 오픈안을 다시 제안하세요."},
+    {t:"기술 용어로 길게 설명해 경영진이 질문하지 못하게 한다",
+     d:"전문 용어와 수치로 보고를 채워 승인을 받아 낸다.",
+     q:1,delta:[-2,1,-6],
+     fbT:"이해 없는 승인은 책임 없는 승인입니다",
+     fbR:"승인은 받았지만 경영진은 무엇을 승인했는지 모르는 상태가 됐습니다. 사고가 나면 \"보고받은 적 없다\"와 \"승인하셨다\"가 충돌합니다.",
+     fbE:"경영진 보고의 핵심은 위험을 사업의 언어(환자 영향, 비용, 신뢰)로 번역하는 것입니다. 정책과 거버넌스는 이해와 책임 위에서 작동합니다(1.6).",
+     fbRec:"회복 방법: 한 장 요약으로 잔여 위험과 결정 사항을 다시 공유하고, 회의록에 남기세요."}
+  ]
+}
+];
+
+/* ================================================================
+   엔진: 상태 관리 · 렌더링 · localStorage 저장
+   ================================================================ */
+const LS_KEY = "syssec-ch1-sim-v1";
+const GAUGE_KEYS = ["sec","ops","trust"];
+const GAUGE_NAMES = {sec:"보안 수준", ops:"업무 연속성", trust:"신뢰·예산 여력"};
+const START_GAUGES = {sec:55, ops:70, trust:65};
+const $ = id => document.getElementById(id);
+
+/* 선택지 표시 순서 (단계별 고정 섞기 — 정답 위치 편중 방지) */
+const DISPLAY_ORDER = [
+  [0,3,1,2],[1,2,0,3],[2,0,3,1],[3,1,0,2],
+  [0,2,1,3],[1,3,2,0],[2,3,0,1],[2,1,3,0]
+];
+let currentOrder = [0,1,2,3];
+let state = null;
+function freshState(){
+  return {phase:"briefing", stage:0, answers:[], gauges:Object.assign({},START_GAUGES), lastDelta:null};
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return null;
+    const s = JSON.parse(raw);
+    if(!s || !s.gauges || !Array.isArray(s.answers)) return null;
+    return s;
+  }catch(e){ return null; }
+}
+function clamp(v){ return Math.max(0, Math.min(100, v)); }
+
+function renderGauges(){
+  GAUGE_KEYS.forEach(k=>{
+    $("val-"+k).textContent = state.gauges[k];
+    $("fill-"+k).style.width = state.gauges[k] + "%";
+    const dEl = $("delta-"+k);
+    if(state.lastDelta){
+      const d = state.lastDelta[GAUGE_KEYS.indexOf(k)];
+      if(d>0){ dEl.textContent = "▲"+d; dEl.className = "gdelta up"; }
+      else if(d<0){ dEl.textContent = "▼"+Math.abs(d); dEl.className = "gdelta down"; }
+      else { dEl.textContent = "—"; dEl.className = "gdelta"; }
+    } else { dEl.textContent = ""; dEl.className = "gdelta"; }
+  });
+  const done = state.answers.length;
+  let label, pct;
+  if(state.phase==="briefing"){ label = done>0 ? "브리핑 (진행 중 "+done+"단계 완료)" : "브리핑"; pct = done/STAGES.length*100; }
+  else if(state.phase==="final"){ label = "완료 — 최종 디브리핑"; pct = 100; }
+  else { label = "단계 "+(state.stage+1)+" / "+STAGES.length; pct = done/STAGES.length*100; }
+  $("progress-label").textContent = label;
+  $("progress-fill").style.width = pct + "%";
+}
+
+function showPhase(){
+  $("briefing").classList.toggle("hidden", state.phase!=="briefing");
+  $("stage-card").classList.toggle("hidden", state.phase!=="stage");
+  $("final-card").classList.toggle("hidden", state.phase!=="final");
+  renderGauges();
+}
+
+function evIcon(type){
+  return {log:"🧾",mail:"✉",alert:"⚠",config:"⚙",report:"📋",memo:"🗒"}[type] || "📄";
+}
+
+function renderStage(){
+  const st = STAGES[state.stage];
+  $("stage-chip").textContent = "단계 "+(state.stage+1)+" / "+STAGES.length;
+  $("stage-sec").textContent = st.sec;
+  $("stage-title").textContent = st.title;
+  $("stage-situation").innerHTML = st.situation.map(p=>"<p>"+p+"</p>").join("");
+  $("stage-evidence").innerHTML = st.evidence.map(ev=>
+    '<div class="evcard ev-'+ev.type+'"><div class="evhead"><span>'+ev.head+'</span>'+
+    '<span class="evtag">'+ev.tag+'</span></div><div class="evbody">'+ev.body+'</div></div>'
+  ).join("");
+  $("stage-question").textContent = "Q. " + st.question;
+  const answered = state.answers[state.stage];
+  const keys = ["A","B","C","D"];
+  const order = DISPLAY_ORDER[state.stage] || [0,1,2,3];
+  currentOrder = order;
+  $("stage-choices").innerHTML = order.map((i,pos)=>{
+    const c = st.choices[i];
+    let cls = "choice", verdict = "", dis = "";
+    if(answered !== undefined){
+      dis = " disabled";
+      if(i === answered){
+        const tier = c.q>=2 ? "good" : (c.q===1 ? "mid" : "bad");
+        cls += " picked-" + tier;
+        const label = c.q===3 ? "최선의 판단" : c.q===2 ? "양호한 판단" : c.q===1 ? "미흡한 판단" : "위험한 판단";
+        verdict = '<span class="verdict v-'+tier+'">'+label+'</span>';
+      }
+    }
+    return '<button type="button" class="'+cls+'" data-idx="'+i+'"'+dis+'>'+
+      '<span class="ckey">'+keys[pos]+'</span>'+
+      '<span><span class="ctitle">'+c.t+'</span><span class="cdesc">'+c.d+'</span></span>'+
+      verdict+'</button>';
+  }).join("");
+  document.querySelectorAll("#stage-choices .choice").forEach(btn=>{
+    btn.addEventListener("click", ()=>choose(parseInt(btn.dataset.idx,10)));
+  });
+  if(answered !== undefined){
+    renderFeedback(st.choices[answered]);
+  } else {
+    $("stage-feedback").innerHTML = "";
+  }
+  showPhase();
+}
+
+function deltaChips(delta){
+  return GAUGE_KEYS.map((k,i)=>{
+    const d = delta[i];
+    const cls = d>0 ? "up" : d<0 ? "down" : "flat";
+    const sign = d>0 ? "+"+d : ""+d;
+    return '<span class="deltachip">'+GAUGE_NAMES[k]+' <span class="'+cls+'">'+sign+'</span></span>';
+  }).join("");
+}
+
+function renderFeedback(c){
+  const tier = c.q>=2 ? "good" : (c.q===1 ? "mid" : "bad");
+  const isLast = state.stage === STAGES.length-1;
+  let html = '<div class="feedback fb-'+tier+'">';
+  html += "<h3>"+c.fbT+"</h3>";
+  html += '<div class="deltarow">'+deltaChips(c.delta)+"</div>";
+  html += '<p><span class="fb-label">결과 · </span>'+c.fbR+"</p>";
+  html += '<p><span class="fb-label">해설 · </span>'+c.fbE+"</p>";
+  if(c.fbRec) html += '<p><span class="fb-label">회복의 길 · </span>'+c.fbRec.replace(/^회복 방법:\s*/,"")+"</p>";
+  html += '<button type="button" class="btn-primary" id="btn-next">'+
+          (isLast ? "최종 디브리핑 보기" : "다음 단계로")+"</button>";
+  html += "</div>";
+  $("stage-feedback").innerHTML = html;
+  $("btn-next").addEventListener("click", next);
+}
+
+function choose(idx){
+  if(state.answers[state.stage] !== undefined) return;
+  const c = STAGES[state.stage].choices[idx];
+  state.answers[state.stage] = idx;
+  state.lastDelta = c.delta.slice();
+  GAUGE_KEYS.forEach((k,i)=>{ state.gauges[k] = clamp(state.gauges[k] + c.delta[i]); });
+  save();
+  renderStage();
+  const fb = $("stage-feedback");
+  fb.scrollIntoView({behavior:"smooth", block:"nearest"});
+  const nb = $("btn-next");
+  if(nb) nb.focus({preventScroll:true});
+}
+
+function next(){
+  state.lastDelta = null;
+  if(state.stage >= STAGES.length-1){
+    state.phase = "final";
+    save();
+    renderFinal();
+  } else {
+    state.stage += 1;
+    save();
+    renderStage();
+  }
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function totalScore(){
+  return state.answers.reduce((sum, idx, i)=> sum + (idx===undefined?0:STAGES[i].choices[idx].q), 0);
+}
+
+function renderFinal(){
+  const score = totalScore();
+  const max = STAGES.length*3;
+  const avgGauge = (state.gauges.sec + state.gauges.ops + state.gauges.trust)/3;
+  const ratio = score/max;
+  let letter, cls, title, sub;
+  if(ratio>=0.85 && state.gauges.sec>=70){
+    letter="S"; cls=""; title="신뢰받는 정보보호 담당자";
+    sub="자산 식별부터 잔여 위험 보고까지, 위험 관리의 흐름을 균형 있게 끌고 갔습니다. 보안·업무·신뢰를 함께 지키는 판단이 돋보입니다.";
+  } else if(ratio>=0.65){
+    letter="A"; cls=""; title="든든한 위험 관리자";
+    sub="대체로 바른 판단을 내렸습니다. 몇몇 단계의 아쉬움을 복기하면 다음 프로젝트에서는 더 단단해질 것입니다.";
+  } else if(ratio>=0.45){
+    letter="B"; cls="g-b"; title="성장 중인 담당자";
+    sub="핵심 개념은 잡았지만 우선순위와 균형에서 흔들린 지점이 있습니다. 아래 복기표에서 미흡했던 단계의 해설을 다시 읽어 보세요.";
+  } else if(ratio>=0.25){
+    letter="C"; cls="g-c"; title="개념 정리가 필요한 단계";
+    sub="자산·위협·취약점·위험의 구분과 설계 원칙이 아직 손에 익지 않았습니다. 제1장 본문을 읽고 다시 도전해 보세요.";
+  } else {
+    letter="D"; cls="g-d"; title="포털 오픈 보류 권고";
+    sub="지금 상태로 오픈하면 환자 정보와 병원 신뢰가 위험합니다. 디브리핑의 핵심 교훈을 확인하고 처음부터 다시 판단해 보세요.";
+  }
+  const gl = $("grade-letter");
+  gl.textContent = letter;
+  gl.className = "gradeletter " + cls;
+  $("grade-title").textContent = title;
+  $("grade-sub").textContent = sub + " (평균 게이지 " + Math.round(avgGauge) + "점)";
+  $("fg-sec").textContent = state.gauges.sec;
+  $("fg-ops").textContent = state.gauges.ops;
+  $("fg-trust").textContent = state.gauges.trust;
+  $("fg-score").textContent = score + " / " + max;
+
+  const qLabels = ["위험","미흡","양호","최선"];
+  $("debrief-body").innerHTML = STAGES.map((st,i)=>{
+    const idx = state.answers[i];
+    const c = idx===undefined ? null : st.choices[idx];
+    return "<tr><td><strong>"+(i+1)+"</strong><br>"+st.title.replace(/^단계 \d+\.\s*/,"")+"</td>"+
+      "<td>"+st.sec+"</td>"+
+      "<td>"+(c ? c.t : "—")+"</td>"+
+      "<td>"+(c ? '<span class="qtag q'+c.q+'">'+qLabels[c.q]+" ("+c.q+"점)</span>" : "—")+"</td>"+
+      "<td>"+st.concept+"</td></tr>";
+  }).join("");
+  showPhase();
+}
+
+function startOrResume(){
+  if(state.phase==="final"){ renderFinal(); return; }
+  state.phase = "stage";
+  // 답이 모두 채워졌으면 최종으로, 아니면 첫 미답 단계부터
+  const firstOpen = STAGES.findIndex((_,i)=>state.answers[i]===undefined);
+  if(firstOpen === -1){ state.phase="final"; save(); renderFinal(); return; }
+  state.stage = Math.max(state.stage, 0);
+  if(state.answers[state.stage]!==undefined && state.stage < firstOpen) state.stage = firstOpen;
+  save();
+  renderStage();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function resetAll(){
+  state = freshState();
+  save();
+  $("resume-note").classList.add("hidden");
+  $("btn-start").textContent = "시뮬레이션 시작하기";
+  showPhase();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+/* ---------- 초기화 ---------- */
+(function init(){
+  const saved = load();
+  state = saved || freshState();
+  if(saved && (saved.answers.length>0 || saved.phase!=="briefing")){
+    const done = saved.answers.filter(a=>a!==undefined).length;
+    const note = $("resume-note");
+    if(saved.phase==="final"){
+      note.textContent = "이전 진행이 저장되어 있습니다. 완료된 디브리핑을 다시 볼 수 있습니다.";
+      $("btn-start").textContent = "디브리핑 다시 보기";
+    } else if(done>0){
+      note.textContent = "이전 진행이 저장되어 있습니다. "+done+"단계까지 완료한 지점부터 이어서 진행합니다.";
+      $("btn-start").textContent = "이어서 진행하기";
+    }
+    if(done>0 || saved.phase==="final") note.classList.remove("hidden");
+    state.phase = "briefing"; // 새로고침 시 브리핑에서 이어가기 안내
+  }
+  showPhase();
+  $("btn-start").addEventListener("click", startOrResume);
+  $("btn-reset-top").addEventListener("click", resetAll);
+  $("btn-restart").addEventListener("click", resetAll);
+  $("btn-review").addEventListener("click", ()=>{
+    state.phase = "briefing"; save(); showPhase();
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+  // 키보드: 숫자 1~4 / A~D 로 선택
+  document.addEventListener("keydown", e=>{
+    if(state.phase!=="stage") return;
+    if(state.answers[state.stage]!==undefined) return;
+    const map = {"1":0,"2":1,"3":2,"4":3,"a":0,"b":1,"c":2,"d":3,"A":0,"B":1,"C":2,"D":3};
+    if(e.key in map){ choose(currentOrder[map[e.key]]); }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제2장 실전 시뮬레이션 — 부팅 경고가 멈춘 검사 라인</title>
+<style>
+:root{
+  --slate:#1c2430; --slate2:#263242; --emerald:#0e7c66; --emerald2:#0a5f4f;
+  --amber:#e8a33d; --amber2:#f6c453; --ink:#1f2a36; --muted:#5c6b7a;
+  --bg:#eef2f4; --card:#ffffff; --line:#d8e1e6; --red:#c0392b; --redbg:#fdeeec;
+  --greenbg:#e6f4f0; --amberbg:#fdf3e0; --blue:#2f6f9f; --bluebg:#e8f1f8;
+  --radius:14px; --shadow:0 4px 18px rgba(28,36,48,.10);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;word-break:keep-all;overflow-wrap:break-word}
+header{background:linear-gradient(135deg,var(--slate) 0%,var(--slate2) 70%,#1d3a3a 100%);color:#fff;padding:26px 18px 22px}
+.wrap{max-width:920px;margin:0 auto;padding:0 16px}
+.badge{display:inline-block;background:var(--amber);color:#3a2a08;font-weight:700;font-size:.8rem;padding:3px 12px;border-radius:999px;letter-spacing:.04em}
+.badge.virt{background:transparent;border:1px solid rgba(255,255,255,.55);color:#e8eef2;margin-left:6px;font-weight:600}
+header h1{margin:12px 0 6px;font-size:clamp(1.45rem,4.5vw,2.1rem);line-height:1.3}
+header p{margin:0;color:#c6d3dd;max-width:46em}
+.chapter{color:var(--amber2);font-weight:700;font-size:.9rem;margin-top:10px}
+main{padding:20px 0 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-bottom:18px}
+.card h2{margin:0 0 12px;font-size:1.25rem;color:var(--slate)}
+.card h3{margin:18px 0 8px;font-size:1.02rem;color:var(--emerald2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}.card{padding:17px}}
+.kv{background:#f5f8f9;border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+.kv b{display:block;color:var(--emerald2);font-size:.85rem;margin-bottom:3px}
+ul.tight{margin:6px 0;padding-left:1.25em}
+ul.tight li{margin:4px 0}
+.btn{display:inline-block;border:0;border-radius:10px;padding:13px 22px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit;background:var(--emerald);color:#fff;transition:background .15s,transform .1s;min-height:48px}
+.btn:hover{background:var(--emerald2)}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:#fff;color:var(--slate);border:1.5px solid var(--line)}
+.btn.ghost:hover{border-color:var(--emerald);color:var(--emerald2)}
+.btn.amber{background:var(--amber);color:#3a2a08}
+.btn.amber:hover{background:var(--amber2)}
+.btn:focus-visible,.choice:focus-visible{outline:3px solid var(--amber2);outline-offset:2px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+/* gauges */
+.gauges{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 18px;margin-bottom:18px}
+.gauges .grow{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:640px){.gauges .grow{grid-template-columns:1fr;gap:9px}.gauges{padding:12px 15px}}
+.gauge label{display:flex;justify-content:space-between;font-size:.88rem;font-weight:700;color:var(--slate);margin-bottom:4px}
+.gauge label output{font-variant-numeric:tabular-nums}
+.bar{height:12px;background:#e3eaee;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .6s ease,background .3s}
+.bar .sec{background:linear-gradient(90deg,var(--emerald),#14a085)}
+.bar .prod{background:linear-gradient(90deg,var(--blue),#4a90c2)}
+.bar .trust{background:linear-gradient(90deg,var(--amber),var(--amber2))}
+.bar i.low{background:linear-gradient(90deg,#c0392b,#e0654f)}
+.progressline{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:.9rem;color:var(--muted);font-weight:600}
+.progressline .track{flex:1;height:8px;background:#e3eaee;border-radius:999px;overflow:hidden}
+.progressline .track i{display:block;height:100%;background:var(--emerald);border-radius:999px;transition:width .5s}
+.stepmeta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tag{font-size:.78rem;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--bluebg);color:var(--blue)}
+.tag.sec-tag{background:var(--greenbg);color:var(--emerald2)}
+.tag.warn{background:var(--amberbg);color:#8a5c10}
+.situation{font-size:1.02rem}
+.evidence{border:1.5px dashed #b9c9d2;background:#fbfdfe;border-radius:12px;padding:15px 17px;margin:16px 0}
+.evidence h4{margin:0 0 10px;font-size:.92rem;color:var(--slate);letter-spacing:.02em}
+.evidence h4::before{content:"▸ ";color:var(--amber)}
+pre.log{background:var(--slate);color:#d7e6de;border-radius:10px;padding:13px 15px;font-size:.82rem;line-height:1.55;overflow-x:auto;margin:0;font-family:Consolas,"D2Coding",monospace;white-space:pre}
+pre.log .bad{color:#ff9d8a;font-weight:700}
+pre.log .warn{color:var(--amber2)}
+pre.log .ok{color:#7fe0c3}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:4px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#eef4f2;color:var(--slate)}
+td.mono,th.mono{font-family:Consolas,monospace;font-size:.8rem;word-break:break-all}
+tr.diff td{background:var(--redbg)}
+tr.same td{background:var(--greenbg)}
+.pill{display:inline-block;font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:999px}
+.pill.bad{background:#f6d5d0;color:var(--red)}
+.pill.ok{background:#cdeadd;color:var(--emerald2)}
+.pill.mid{background:#f7e3bb;color:#8a5c10}
+.choices{display:grid;gap:11px;margin-top:16px}
+.choice{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:#fff;border:1.8px solid var(--line);border-radius:12px;padding:15px 16px;font-size:.98rem;font-family:inherit;color:var(--ink);cursor:pointer;line-height:1.55;min-height:52px;transition:border-color .15s,background .15s}
+.choice:hover{border-color:var(--emerald);background:#f4faf8}
+.choice .num{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:var(--slate);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:.88rem;margin-top:1px}
+.choice:hover .num{background:var(--emerald)}
+.choice b{display:block;color:var(--slate)}
+.hint{font-size:.85rem;color:var(--muted);margin-top:12px}
+.feedback{border-radius:12px;padding:17px 19px;margin-top:16px;border:1.5px solid}
+.feedback.best{background:var(--greenbg);border-color:#9fd3c3}
+.feedback.ok{background:var(--bluebg);border-color:#a9c8de}
+.feedback.weak{background:var(--amberbg);border-color:#ecd29a}
+.feedback.bad{background:var(--redbg);border-color:#efb8b0}
+.feedback h3{margin:0 0 8px;font-size:1.08rem}
+.feedback.best h3{color:var(--emerald2)} .feedback.ok h3{color:var(--blue)}
+.feedback.weak h3{color:#8a5c10} .feedback.bad h3{color:var(--red)}
+.feedback p{margin:7px 0}
+.deltas{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.delta{font-size:.84rem;font-weight:700;padding:3px 11px;border-radius:999px;background:#fff;border:1px solid var(--line)}
+.delta.up{color:var(--emerald2)} .delta.down{color:var(--red)} .delta.flat{color:var(--muted)}
+.gradebox{text-align:center;padding:8px 0 2px}
+.grade{font-size:4.2rem;font-weight:800;line-height:1;color:var(--emerald)}
+.grade.B{color:var(--blue)} .grade.C{color:var(--amber)} .grade.D{color:var(--red)}
+.score{color:var(--muted);font-weight:600;margin-top:6px}
+footer{color:var(--muted);font-size:.85rem;text-align:center;padding:0 16px 34px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.callout{background:var(--amberbg);border-left:5px solid var(--amber);border-radius:8px;padding:12px 16px;margin:14px 0}
+.callout.blue{background:var(--bluebg);border-left-color:var(--blue)}
+@media(max-width:640px){th,td{padding:7px 8px;font-size:.85rem}pre.log{font-size:.74rem}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <span class="badge">실전 시뮬레이션</span><span class="badge virt">가상 사례</span>
+    <h1>부팅 경고가 멈춘 검사 라인</h1>
+    <p>제조 공장 검사 단말에서 Secure Boot 검증 실패와 펌웨어 변조 의심 정황이 발견됐습니다. 설비 보안 담당자로서 생산을 지키면서도 신뢰 기반을 무너뜨리지 않는 판단을 내려 보세요.</p>
+    <div class="chapter">시스템보안개론 제2장 · 컴퓨터 시스템 구조와 신뢰 기반 (2.1~2.6)</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="gauges" aria-label="상태 게이지">
+    <div class="grow">
+      <div class="gauge"><label for="g-sec">보안 수준 <output id="o-sec">60</output></label><div class="bar"><i id="g-sec" class="sec" style="width:60%"></i></div></div>
+      <div class="gauge"><label for="g-prod">생산 연속성 <output id="o-prod">80</output></label><div class="bar"><i id="g-prod" class="prod" style="width:80%"></i></div></div>
+      <div class="gauge"><label for="g-trust">조직 신뢰 <output id="o-trust">70</output></label><div class="bar"><i id="g-trust" class="trust" style="width:70%"></i></div></div>
+    </div>
+  </section>
+  <div id="app" aria-live="polite"></div>
+  <div class="btnrow" style="justify-content:flex-end">
+    <button class="btn ghost" id="resetBtn" type="button">저장 기록 초기화</button>
+  </div>
+</main>
+<footer>이 시뮬레이션은 방어·교육 목적의 가상 사례입니다. 등장하는 조직·장치·수치는 모두 가상의 것이며, 실제 비밀번호나 개인정보를 입력할 필요가 없습니다.</footer>
+
+<script>
+"use strict";
+const KEY="syssec-ch2-sim-v1";
+const START={sec:60,prod:80,trust:70};
+const GAUGE_NAMES=["보안 수준","생산 연속성","조직 신뢰"];
+
+/* score: 3 최선 / 2 양호 / 1 아쉬움 / 0 위험. fx = [보안, 생산, 신뢰] 증감 */
+const STEPS=[
+{
+  section:"2.3", sectionName:"부팅 과정과 펌웨어 보안",
+  title:"새벽 교대, 검사 단말이 부팅을 거부하다",
+  situation:"오전 6시 교대 직후, 3번 검사 라인의 품질 검사 단말 QC-07이 부팅 화면에서 멈췄습니다. 화면에는 Secure Boot 검증 실패 경고가 떠 있고, 현장 작업자는 “어제까지 멀쩡했는데 오늘 납품 물량이 급하다”며 경고 무시 버튼을 누르려 합니다. 당신은 설비 보안 담당자로 현장에 호출됐습니다.",
+  evidence:`<h4>증거 자료 — QC-07 부팅 경고 화면과 이벤트 로그</h4>
+<pre class="log">[UEFI] Secure Boot: <span class="bad">ENABLED</span> / 정책: 표준 서명 DB
+[UEFI] 부팅 로더 서명 검증 ......... <span class="ok">정상</span>
+[UEFI] 펌웨어 볼륨 무결성 검사 ..... <span class="bad">실패 (해시 불일치)</span>
+[UEFI] 측정값 PCR[0] 기록 완료
+[경고] 신뢰할 수 없는 펌웨어 구성 요소가 감지되어
+       운영체제 로드를 중단했습니다.
+       [계속 부팅]  [설정으로 이동]  [종료]</pre>
+<p style="margin:10px 0 0">참고: QC-07은 검사 결과(합격/불합격 판정)를 생산 관리 시스템으로 전송하는 단말입니다. 판정 데이터의 무결성이 곧 납품 품질 기록의 신뢰와 연결됩니다.</p>`,
+  choices:[
+    {t:"경고를 무시하고 계속 부팅해 납품 일정부터 맞춘다",d:"작업자의 요청대로 [계속 부팅]을 눌러 검사를 재개한다.",score:0,fx:[-18,8,-6],
+     result:"라인은 다시 돌기 시작했지만, 변조됐을지 모르는 펌웨어 위에서 검사 판정이 이뤄지고 있습니다. 펌웨어는 운영체제보다 아래 계층이라, OS의 백신이나 검사 앱이 아무리 정상이어도 그 아래가 거짓말을 하면 판정 데이터 전체를 믿을 수 없습니다.",
+     lesson:"Secure Boot 검증 실패는 “귀찮은 경고”가 아니라 신뢰 사슬이 끊겼다는 신호입니다. 검증을 우회하는 순간 그 단말이 만드는 모든 데이터의 무결성이 의심 대상이 됩니다."},
+    {t:"단말을 네트워크에서 분리하고 부팅을 중단한 채 증거를 보존한다",d:"QC-07을 격리하고, 경고 화면·로그를 기록한 뒤 예비 단말로 검사를 우회한다.",score:3,fx:[12,-6,8],
+     result:"생산은 예비 단말로 우회해 다소 느려졌지만, 의심 단말의 상태가 그대로 보존됐습니다. 덕분에 이후 단계에서 측정값 비교와 원인 분석이 가능해졌습니다. 경영진에게도 “품질 기록의 신뢰를 지키기 위한 조치”로 설명할 수 있습니다.",
+     lesson:"부팅 무결성 검증 실패 시 첫 대응은 우회가 아니라 격리·보존입니다. 증거를 지우지 않아야 변조인지, 단순 오류인지 가릴 수 있습니다."},
+    {t:"전원을 껐다 켜기를 반복해 경고가 사라지는지 본다",d:"일시적 오류일 수 있으니 몇 차례 재부팅해 본다.",score:1,fx:[-4,-4,0],
+     result:"재부팅할 때마다 같은 경고가 반복됐습니다. 일시적 오류가 아니라는 점은 확인했지만, 반복 부팅 과정에서 측정 로그가 덮이고 단말 상태가 조금씩 바뀌어 초기 증거의 가치가 떨어졌습니다.",
+     lesson:"같은 검증 실패가 반복되면 우연이 아닙니다. 재시도보다 기록과 격리가 먼저입니다."},
+    {t:"Secure Boot를 끄고 부팅한 뒤, 나중에 다시 켜기로 한다",d:"UEFI 설정에서 Secure Boot를 비활성화해 검사를 재개한다.",score:0,fx:[-16,8,-8],
+     result:"검사는 재개됐지만, 서명 검증을 끈 상태에서는 어떤 부팅 코드든 실행될 수 있습니다. “나중에 다시 켠다”는 약속은 바쁜 현장에서 쉽게 잊히고, 그 사이 단말은 검증 없는 상태로 품질 판정을 계속 만들었습니다.",
+     lesson:"Secure Boot 비활성화는 검증 실패에 대한 대응이 아니라 검증 자체의 포기입니다. 임시 조치라도 신뢰 경계를 여는 결정은 기록과 기한, 승인 없이는 하지 않습니다."}
+  ]
+},
+{
+  section:"2.1", sectionName:"시스템 계층 구조와 신뢰 경계",
+  title:"어느 계층이 문제인가 — 영향 범위 가리기",
+  situation:"격리된 QC-07을 분석하기로 했습니다. 현장에서는 “검사 앱만 다시 깔면 되지 않느냐”, “OS를 초기화하면 깨끗해지지 않느냐”는 의견이 나옵니다. 계층 구조를 놓고 문제의 위치와 영향 범위를 판단해야 합니다.",
+  evidence:`<h4>증거 자료 — QC-07 계층별 점검 결과</h4>
+<table>
+<tr><th>계층</th><th>구성 요소</th><th>점검 결과</th></tr>
+<tr><td>응용 프로그램</td><td>품질 검사 앱 v4.2</td><td><span class="pill ok">서명·해시 정상</span></td></tr>
+<tr><td>운영체제</td><td>커널·드라이버</td><td><span class="pill ok">서명 정상, 이상 로그 없음</span></td></tr>
+<tr><td>펌웨어</td><td>UEFI 펌웨어 볼륨</td><td><span class="pill bad">무결성 해시 불일치</span></td></tr>
+<tr><td>하드웨어</td><td>메인보드·TPM 칩</td><td><span class="pill mid">물리 점검 필요</span></td></tr>
+</table>
+<p style="margin:10px 0 0">핵심 질문: 펌웨어 계층이 의심스러울 때, 그 위 계층(OS·앱)의 “정상” 판정을 어디까지 믿을 수 있을까요?</p>`,
+  choices:[
+    {t:"OS를 초기화하고 검사 앱을 재설치해 깨끗한 상태로 복귀시킨다",d:"상위 계층을 새로 깔면 문제가 사라질 것으로 본다.",score:1,fx:[-8,-4,-2],
+     result:"OS와 앱은 새것이 됐지만 펌웨어 해시 불일치는 그대로입니다. 펌웨어는 OS 설치로 지워지지 않으며, 부팅 때마다 OS보다 먼저 실행되어 OS를 속일 수 있는 위치에 있습니다. 초기화로 로그 증거까지 사라졌습니다.",
+     lesson:"아래 계층의 침해는 위 계층 재설치로 해결되지 않습니다. 신뢰는 아래에서 위로 쌓이므로, 의심 계층보다 아래·같은 층부터 다뤄야 합니다."},
+    {t:"펌웨어를 신뢰 경계 아래로 보고, 그 위 계층의 판정을 모두 잠정 보류한다",d:"QC-07이 만든 검사 기록의 유효 구간을 확인하고, 펌웨어 검증부터 진행한다.",score:3,fx:[12,-2,8],
+     result:"“앱이 정상”이라는 결과조차, 그 앱을 실행한 기반이 의심스러우면 확정할 수 없다는 원칙을 세웠습니다. 최근 검사 기록 중 재검증이 필요한 구간을 품질 부서와 함께 특정했고, 분석의 초점은 펌웨어와 하드웨어로 좁혀졌습니다.",
+     lesson:"신뢰 경계 아래(펌웨어·하드웨어)가 흔들리면 그 위의 모든 판정은 잠정적입니다. 계층 구조를 알면 “무엇을 믿을 수 없는지”부터 정할 수 있습니다."},
+    {t:"검사 앱의 판정 로직부터 코드 리뷰한다",d:"품질 판정 오류 가능성이 가장 크다고 보고 앱 분석에 집중한다.",score:1,fx:[-2,-6,0],
+     result:"앱 코드에서는 이상이 발견되지 않았습니다. 시간만 흘렀고, 정작 해시가 어긋난 펌웨어는 손대지 않은 채 남아 있습니다. 문제 계층을 잘못 짚으면 정상인 곳을 아무리 파도 답이 나오지 않습니다.",
+     lesson:"증거가 가리키는 계층부터 봅니다. 계층별 보안 문제는 발생 위치와 대응 방법이 서로 다릅니다."},
+    {t:"다른 검사 단말들도 같은 펌웨어인지 전수 확인한다",d:"QC-01~QC-12의 펌웨어 버전·해시를 일괄 대조한다.",score:2,fx:[8,-6,4],
+     result:"좋은 확장 판단입니다. 나머지 단말은 모두 기준 해시와 일치했고, 문제는 QC-07 한 대로 좁혀졌습니다. 다만 QC-07 자체의 판정 기록 유효성 검토는 아직 남아 있어, 다음 조치와 병행해야 합니다.",
+     lesson:"한 대의 이상은 전체의 이상일 수 있습니다. 동일 구성 자산의 전수 대조는 영향 범위 확정(scoping)의 기본입니다."}
+  ]
+},
+{
+  section:"2.4", sectionName:"하드웨어 기반 신뢰와 TPM",
+  title:"TPM 측정값이 말해 주는 것",
+  situation:"QC-07의 TPM에 기록된 측정 부팅(measured boot) 값을 꺼냈습니다. TPM은 부팅 단계마다 구성 요소의 해시를 PCR 레지스터에 누적 기록하므로, 정상 상태의 기준값(골든 베이스라인)과 비교하면 무엇이 달라졌는지 알 수 있습니다.",
+  evidence:`<h4>증거 자료 — TPM PCR 측정값 비교 (가상 수치)</h4>
+<table>
+<tr><th>PCR</th><th>측정 대상</th><th class="mono">기준값(골든)</th><th class="mono">QC-07 현재값</th><th>판정</th></tr>
+<tr class="diff"><td>PCR[0]</td><td>UEFI 펌웨어 코드</td><td class="mono">9f2c…a41d</td><td class="mono">77be…03c9</td><td><span class="pill bad">불일치</span></td></tr>
+<tr class="same"><td>PCR[2]</td><td>옵션 ROM·확장 카드</td><td class="mono">51aa…e802</td><td class="mono">51aa…e802</td><td><span class="pill ok">일치</span></td></tr>
+<tr class="same"><td>PCR[4]</td><td>부팅 로더</td><td class="mono">c810…77f0</td><td class="mono">c810…77f0</td><td><span class="pill ok">일치</span></td></tr>
+<tr class="same"><td>PCR[7]</td><td>Secure Boot 정책·키</td><td class="mono">2d6e…b913</td><td class="mono">2d6e…b913</td><td><span class="pill ok">일치</span></td></tr>
+</table>
+<p style="margin:10px 0 0">해석 힌트: PCR[0]만 다르고 정책(PCR[7])과 부팅 로더(PCR[4])는 그대로입니다. 즉 “검증 정책이 바뀐 것”이 아니라 “펌웨어 코드 자체가 기준과 달라진 것”에 가깝습니다.</p>`,
+  choices:[
+    {t:"TPM을 초기화(Clear)해 측정값을 리셋하고 다시 시작한다",d:"값이 어긋났으니 TPM을 비우고 깨끗하게 재등록한다.",score:0,fx:[-16,2,-8],
+     result:"측정 기록과 TPM에 봉인(sealing)돼 있던 키가 함께 사라졌습니다. 무엇이 어떻게 달랐는지 증명할 증거가 없어졌고, 디스크 암호화 키까지 풀리지 않아 복구 비용이 크게 늘었습니다. 변조 흔적을 지우는 데 도움을 준 셈입니다.",
+     lesson:"TPM Clear는 증거와 키를 함께 지우는 파괴적 조치입니다. 측정값은 지우는 대상이 아니라 비교·증명하는 대상입니다."},
+    {t:"기준값과 대조해 달라진 항목을 특정하고, 원격 증명 기록으로 남긴다",d:"PCR[0] 불일치를 근거로 펌웨어 변조 의심을 확정하고 증명(quote) 기록을 보관한다.",score:3,fx:[14,-2,8],
+     result:"펌웨어 코드만 달라졌다는 사실이 측정값으로 뒷받침됐습니다. TPM 서명이 붙은 증명 기록 덕분에 “담당자 주장”이 아니라 하드웨어가 보증하는 증거로 경영진과 품질 부서를 설득할 수 있게 됐습니다.",
+     lesson:"측정 부팅과 원격 증명은 “시스템이 어떤 상태로 부팅됐는가”를 하드웨어 신뢰 루트에서 증명하는 방법입니다. 기준값 관리가 그 전제입니다."},
+    {t:"해시 앞자리가 비슷하니 사실상 같은 값으로 보고 넘어간다",d:"c810…처럼 일부가 일치하는 항목이 있어 큰 문제는 아니라고 판단한다.",score:0,fx:[-12,4,-6],
+     result:"해시는 한 비트만 달라도 전혀 다른 값이 됩니다. “비슷해 보인다”는 판단으로 PCR[0] 불일치를 덮었고, 변조 의심 단말이 다시 라인에 투입될 뻔했습니다.",
+     lesson:"해시 비교는 전부 일치하거나, 불일치하거나 둘 중 하나입니다. 부분 일치는 안전의 근거가 되지 않습니다."},
+    {t:"기준값이 오래됐을 수 있으니 현재값을 새 기준값으로 등록한다",d:"정상 업데이트였을 가능성을 보고 베이스라인을 갱신한다.",score:1,fx:[-10,4,-4],
+     result:"변경 이력을 확인하지 않고 기준을 바꾸면, 변조된 상태가 “정상”으로 공식화됩니다. 실제로 최근 QC-07에 승인된 펌웨어 업데이트 기록은 없었습니다. 기준값 갱신은 승인된 변경과 함께할 때만 의미가 있습니다.",
+     lesson:"베이스라인은 승인된 변경 절차를 거쳐야만 갱신합니다. 의심스러운 현재값에 기준을 맞추는 것은 검증을 무력화하는 일입니다."}
+  ]
+},
+{
+  section:"2.6", sectionName:"물리 보안과 하드웨어 위협",
+  title:"누가, 언제, 단말에 손댔는가",
+  situation:"펌웨어가 달라진 경위를 찾기 위해 물리적 접근 기록을 확인했습니다. QC-07은 생산동 한쪽에 놓여 있고, 유지보수 업체의 정기 점검이 지난주에 있었습니다.",
+  evidence:`<h4>증거 자료 — 물리 접근·유지보수 기록</h4>
+<table>
+<tr><th>항목</th><th>내용</th><th>판정</th></tr>
+<tr><td>케이스 봉인 씰</td><td>봉인 번호가 자산 대장과 다름 (교체 흔적)</td><td><span class="pill bad">이상</span></td></tr>
+<tr><td>유지보수 방문</td><td>지난주 정기 점검 1회, 작업 보고서에 펌웨어 작업 없음</td><td><span class="pill mid">확인 필요</span></td></tr>
+<tr><td>USB 포트</td><td>전면 포트 보호 캡 분실, 사용 기록 없음</td><td><span class="pill bad">이상</span></td></tr>
+<tr><td>부품 이력</td><td>메인보드 교체 이력 없음, 시리얼 대장과 일치</td><td><span class="pill ok">정상</span></td></tr>
+<tr><td>CCTV</td><td>보관 기간이 짧아 점검 당일 영상 일부만 존재</td><td><span class="pill mid">부분 확인</span></td></tr>
+</table>`,
+  choices:[
+    {t:"유지보수 업체를 곧바로 범인으로 지목해 계약 해지를 통보한다",d:"점검 직후 이상이 생겼으니 업체 책임으로 확정한다.",score:1,fx:[0,0,-12],
+     result:"정황만으로 단정하자 업체는 협조를 중단했고, 작업자 진술과 작업 기록 확보가 어려워졌습니다. 실제로는 내부 직원의 비인가 작업 가능성도 배제할 수 없는 상태였습니다. 성급한 단정은 조사와 신뢰를 모두 해칩니다.",
+     lesson:"물리 보안 조사도 증거 기반이어야 합니다. 공급망·외부 인력 관리는 계약과 절차로 다루되, 책임 확정은 기록 대조 이후입니다."},
+    {t:"현장 보존 후 봉인·시리얼·출입 기록을 대조하고, USB 포트 사용을 통제한다",d:"단말 주변을 보존하고 자산 대장과 실물을 맞추며, 이동식 매체 경로를 차단한다.",score:3,fx:[12,-2,8],
+     result:"봉인 교체와 USB 캡 분실이 같은 시점의 일로 좁혀졌고, 출입 기록에서 비인가 시간대 접근 정황이 확인됐습니다. 범위를 좁힌 덕분에 다른 단말의 봉인·포트 상태도 일제 점검해 같은 구멍을 막을 수 있었습니다.",
+     lesson:"물리적 접근 통제는 펌웨어 보안의 출발점입니다. 봉인, 포트 통제, 자산 대장 대조 같은 기본기가 하드웨어 신뢰를 지탱합니다."},
+    {t:"CCTV가 부족하니 물리 조사는 포기하고 기술 조치만 한다",d:"영상이 없으면 밝힐 수 없다고 보고 넘어간다.",score:1,fx:[-4,2,-2],
+     result:"기술 복구는 진행됐지만 “어떻게 바뀌었는가”를 모르는 상태라 같은 일이 반복될 수 있습니다. 봉인 번호 대조나 출입 기록 같은 다른 증거가 있었는데도 활용하지 못했습니다.",
+     lesson:"증거가 하나 부족하다고 조사를 접지 않습니다. 서로 다른 기록을 겹쳐 보면 경로가 드러나는 경우가 많습니다."},
+    {t:"단말을 잠금 캐비닛으로 옮기고 이후 조사는 하지 않는다",d:"물리적으로 치워 두면 안전하다고 본다.",score:2,fx:[6,-4,2],
+     result:"추가 접근은 막았지만, 이미 달라진 펌웨어와 그 경위는 그대로입니다. 격리 자체는 옳은 방향이나, 원인 규명과 다른 단말 점검 없이는 재발 방지가 되지 않습니다.",
+     lesson:"격리는 시작일 뿐입니다. 물리 보안은 접근 통제와 함께 이력 관리·점검이 짝을 이뤄야 합니다."}
+  ]
+},
+{
+  section:"2.5", sectionName:"가상화와 격리 기초",
+  title:"의심 단말의 디스크를 어디서 열어 볼 것인가",
+  situation:"QC-07 디스크 이미지에서 검사 앱과 로그를 분석해야 합니다. 분석용 워크스테이션에는 다른 라인의 운영 데이터도 들어 있어, 의심 파일을 함부로 실행하면 2차 피해가 생길 수 있습니다. 격리 방식을 골라야 합니다.",
+  evidence:`<h4>증거 자료 — 격리 방식 비교</h4>
+<table>
+<tr><th>방식</th><th>격리 강도</th><th>특징</th></tr>
+<tr><td>가상 머신 (하이퍼바이저)</td><td><span class="pill ok">강함</span></td><td>게스트 OS 전체 분리, 스냅샷·네트워크 차단 용이</td></tr>
+<tr><td>컨테이너</td><td><span class="pill mid">중간</span></td><td>호스트 커널 공유, 가볍지만 커널 취약점 시 경계 붕괴 가능</td></tr>
+<tr><td>프로세스 샌드박스</td><td><span class="pill mid">중간</span></td><td>앱 단위 권한 제한, 분석 도구 실행에 적합</td></tr>
+<tr><td>호스트에서 직접 실행</td><td><span class="pill bad">없음</span></td><td>가장 빠르지만 분석 환경 전체가 노출됨</td></tr>
+</table>`,
+  choices:[
+    {t:"분석 워크스테이션에서 디스크 이미지를 바로 마운트해 파일을 실행한다",d:"빠른 확인이 우선이니 호스트에서 직접 연다.",score:0,fx:[-16,4,-6],
+     result:"의심 파일이 분석 환경에서 실행됐고, 워크스테이션까지 격리 대상이 됐습니다. 다른 라인 운영 데이터의 안전까지 다시 검증해야 하는 상황이 됐습니다. 분석이 사고를 키운 전형적인 사례입니다.",
+     lesson:"의심 대상은 격리된 환경에서 다룹니다. 분석 환경이 오염되면 증거와 운영이 함께 흔들립니다."},
+    {t:"네트워크를 끊은 가상 머신에서 스냅샷을 찍고 분석한다",d:"하이퍼바이저 격리 + 오프라인 + 스냅샷으로 분석 전후 상태를 통제한다.",score:3,fx:[14,-4,6],
+     result:"게스트 OS 전체가 분리된 환경에서 안전하게 로그와 앱을 분석했고, 스냅샷 덕분에 분석 중 상태 변화도 되돌려 재현할 수 있었습니다. 호스트와 운영 데이터는 영향을 받지 않았습니다.",
+     lesson:"강한 격리가 필요한 분석에는 가상 머신이 적합합니다. 네트워크 차단과 스냅샷을 함께 쓰면 통제력이 더 높아집니다."},
+    {t:"컨테이너 안에서 분석 도구를 돌린다",d:"가볍고 빠르니 컨테이너 격리로 충분하다고 본다.",score:2,fx:[6,-2,2],
+     result:"대체로 안전하게 분석을 마쳤지만, 컨테이너는 호스트 커널을 공유합니다. 커널을 노리는 악성 요소가 있었다면 경계가 무너질 수 있어, 의심 수준이 높은 대상에는 한 단계 강한 격리가 더 적절했습니다.",
+     lesson:"컨테이너 격리는 커널 공유라는 전제를 이해하고 써야 합니다. 대상의 위험도에 맞춰 격리 강도를 고릅니다."},
+    {t:"분석을 포기하고 디스크를 폐기한다",d:"위험하니 열어 보지 말고 버린다.",score:1,fx:[2,-6,-6],
+     result:"2차 피해는 막았지만, 변조 경로와 검사 기록 영향 범위를 밝힐 증거까지 버렸습니다. 품질 부서는 어느 납품분이 재검증 대상인지 확정하지 못해 더 큰 비용을 치르게 됐습니다.",
+     lesson:"안전과 증거 확보는 양자택일이 아닙니다. 격리 분석이 그 둘을 함께 지키는 방법입니다."}
+  ]
+},
+{
+  section:"2.2", sectionName:"프로세서와 메모리 보호",
+  title:"복구용 드라이버가 서명 검증을 요구하다",
+  situation:"격리 분석 결과, 검사 앱과 OS는 정상이고 문제는 펌웨어에 국한된 것으로 좁혀졌습니다. 복구 과정에서 검사 장비 연결용 드라이버를 다시 설치해야 하는데, 보유한 드라이버 파일의 서명이 만료돼 커널 모드 드라이버 서명 검증에 걸립니다. 현장에서는 “보호 기능을 끄고 설치하자”는 제안이 나옵니다.",
+  evidence:`<h4>증거 자료 — 드라이버 설치 차단 로그</h4>
+<pre class="log">[OS] 드라이버 로드 요청: qc_sensor.sys
+[OS] 서명 검증 ............ <span class="warn">서명 만료 (검증 실패)</span>
+[OS] 커널 모드 코드 서명 정책: <span class="ok">강제</span>
+[OS] 메모리 보호: NX <span class="ok">켜짐</span> / ASLR <span class="ok">켜짐</span>
+[제안] 테스트 서명 모드 활성화 시 설치 가능
+       (단, 서명 없는 커널 코드 실행 허용)</pre>
+<p style="margin:10px 0 0">커널 모드 코드는 시스템 전체를 장악할 수 있는 최고 권한으로 실행됩니다. 사용자 모드 앱과는 위험도가 다릅니다.</p>`,
+  choices:[
+    {t:"테스트 서명 모드를 켜고 만료된 드라이버를 설치한다",d:"일정 압박을 이유로 커널 서명 검증을 완화한다.",score:0,fx:[-16,8,-8],
+     result:"드라이버는 설치됐지만, 서명 없는 커널 코드가 실행될 수 있는 상태가 됐습니다. 펌웨어 변조를 겪은 단말에 또 다른 신뢰 구멍을 연 셈이라, 복구의 의미가 퇴색했습니다.",
+     lesson:"커널 모드는 신뢰 경계의 핵심입니다. 서명 검증 완화는 최고 권한 영역의 문을 여는 결정이라 임시로도 가볍게 하지 않습니다."},
+    {t:"공급사에 재서명된 드라이버를 요청하고, 그동안 예비 단말로 운영한다",d:"정상 서명본을 받아 설치하며 NX·ASLR 등 보호 기능은 유지한다.",score:3,fx:[12,-6,8],
+     result:"생산은 예비 단말로 이어졌고, 재서명 드라이버가 도착해 검증 통과 후 설치됐습니다. 메모리 보호 기능도 그대로 유지돼, 복구 후 단말의 방어 수준이 사고 전보다 오히려 명확해졌습니다.",
+     lesson:"메모리 보호(NX·ASLR)와 코드 서명은 서로 다른 층의 방어입니다. 일정 때문에 보호를 끄는 대신, 정상 경로로 부품을 조달하는 것이 원칙입니다."},
+    {t:"검사 앱에 관리자 권한을 상시 부여해 드라이버 문제를 우회한다",d:"앱 권한을 높이면 장비 접근이 될 것으로 본다.",score:1,fx:[-8,4,-2],
+     result:"앱이 관리자 권한으로 상시 실행되는 상태가 됐습니다. 앱에 취약점이 생기면 곧바로 시스템 장악으로 이어지는 구조라, 최소 권한 원칙이 무너졌습니다. 드라이버 서명 문제 자체도 해결되지 않았습니다.",
+     lesson:"사용자 모드와 커널 모드의 구분, 최소 권한은 메모리·프로세스 보호의 기본입니다. 권한을 높이는 우회는 위험을 키웁니다."},
+    {t:"NX와 ASLR을 꺼서 드라이버 충돌 가능성을 줄인다",d:"보호 기능이 설치를 방해한다고 보고 비활성화한다.",score:0,fx:[-12,2,-4],
+     result:"설치와 무관한 보호 기능까지 꺼졌고, 메모리 공격에 대한 방어선이 사라졌습니다. 원인과 무관한 설정을 건드리면 복구 후 상태가 사고 전보다 나빠집니다.",
+     lesson:"NX·ASLR은 실행·주소 예측을 막는 기본 방어입니다. 문제 해결과 무관한 보호 기능 해제는 하지 않습니다."}
+  ]
+},
+{
+  section:"2.3 · 2.4", sectionName:"펌웨어 복구와 신뢰 재구축",
+  title:"QC-07을 라인에 되돌릴 것인가, 교체할 것인가",
+  situation:"이제 최종 복구 판단입니다. 공급사에서 서명된 최신 펌웨어 패키지를 받을 수 있고, 예비 메인보드 재고도 1장 있습니다. 경영진은 비용과 납품 일정을, 품질 부서는 판정 기록의 신뢰를 묻고 있습니다.",
+  evidence:`<h4>증거 자료 — 복구안 비교</h4>
+<table>
+<tr><th>복구안</th><th>내용</th><th>비용·시간</th></tr>
+<tr><td>A. 서명 펌웨어 재설치</td><td>공급사 서명 패키지 해시 검증 후 재설치, Secure Boot 키 재등록, PCR 기준값 재측정</td><td>낮음</td></tr>
+<tr><td>B. 메인보드 교체</td><td>예비 보드로 교체 후 전체 재구축·재측정</td><td>높음</td></tr>
+<tr><td>C. 현 상태 복귀</td><td>경고 무시 설정으로 라인 재투입</td><td>없음</td></tr>
+<tr><td>D. 단말 폐기·신규 구매</td><td>신규 단말 도입, 전수 검증 후 투입</td><td>가장 높음</td></tr>
+</table>
+<p style="margin:10px 0 0">판단 재료: 변조 범위는 펌웨어 코드로 좁혀졌고, 하드웨어 시리얼·TPM 자체의 이상은 발견되지 않았습니다. 다만 물리적 접근 경로는 아직 완전히 특정되지 않았습니다.</p>`,
+  choices:[
+    {t:"C안: 경고 무시 설정으로 즉시 라인에 되돌린다",d:"비용이 들지 않고 생산이 바로 정상화된다.",score:0,fx:[-20,10,-14],
+     result:"변조 의심 펌웨어가 그대로 품질 판정을 만들게 됐습니다. 나중에 이 사실이 알려지면 납품분 전체의 품질 기록이 부정될 수 있어, 단기 생산 이득보다 훨씬 큰 신뢰 손실이 예약됐습니다.",
+     lesson:"신뢰가 깨진 단말의 복귀는 비용 절감이 아니라 위험의 이연입니다. 특히 품질·안전 판정을 만드는 장치는 더 엄격해야 합니다."},
+    {t:"A안: 서명 펌웨어를 검증해 재설치하고, 기준값을 다시 세워 감시하며 복귀시킨다",d:"패키지 서명·해시 확인 → 재설치 → Secure Boot·TPM 재측정 → 일정 기간 강화 감시.",score:3,fx:[16,-4,12],
+     result:"공급사 서명이 확인된 펌웨어로 교체되고, PCR 측정값이 새 기준값과 일치함을 원격 증명으로 확인한 뒤에야 라인에 복귀했습니다. 강화 감시 기간 동안 이상이 없어, 비용과 신뢰를 함께 지킨 복구가 됐습니다.",
+     lesson:"펌웨어 복구의 핵심은 “검증된 출처 + 서명 확인 + 재측정으로 신뢰 재구축”입니다. 복구는 설치로 끝나지 않고 측정값 확인까지가 한 세트입니다."},
+    {t:"B안: 메인보드를 교체해 하드웨어부터 새로 시작한다",d:"물리 접근 경로가 미특정이라 보드째 교체하는 보수적 선택.",score:2,fx:[12,-10,8],
+     result:"신뢰 측면에서는 가장 보수적이고 확실한 선택입니다. 다만 비용과 중단 시간이 컸고, 교체 후에도 기준값 재측정과 봉인·포트 통제가 병행돼야 한다는 점은 A안과 같습니다. 경로 미특정 상황에서는 충분히 방어 가능한 판단입니다.",
+     lesson:"원인이 완전히 특정되지 않았을 때 하드웨어 교체는 합리적 선택지입니다. 어떤 안이든 재측정과 물리 통제가 뒤따라야 합니다."},
+    {t:"D안: 단말을 폐기하고 신규 단말을 구매한다",d:"의심 장치는 버리는 것이 가장 안전하다고 본다.",score:1,fx:[8,-14,2],
+     result:"안전은 확보했지만, 분석으로 좁혀진 범위(펌웨어 국한)에 비해 과한 비용과 긴 중단이 발생했습니다. 신규 단말도 검증·기준값 등록 절차 없이는 같은 위험에 노출된다는 점도 남습니다.",
+     lesson:"교체·폐기는 영향 범위와 증거에 비례해 결정합니다. 새 장치도 신뢰 기반 구축 절차를 거쳐야 비로소 안전합니다."}
+  ]
+},
+{
+  section:"2.6 · 2.4", sectionName:"재발 방지와 공급망·물리 통제",
+  title:"사고를 제도로 남기기 — 재발 방지 대책",
+  situation:"QC-07은 복구됐고, 영향 구간의 검사 기록은 재검증이 진행 중입니다. 마지막으로, 같은 일이 다른 단말에서 반복되지 않도록 대책을 확정해 경영진에 보고해야 합니다. 예산은 한정돼 있어 우선순위가 중요합니다.",
+  evidence:`<h4>증거 자료 — 이번 사고에서 드러난 구멍</h4>
+<ul class="tight">
+<li>봉인 씰 교체가 자산 대장 점검 전까지 발견되지 않음</li>
+<li>USB 포트 캡 분실·사용 기록 부재</li>
+<li>TPM 측정값 기준은 있었으나 정기 대조·원격 증명 절차가 없었음</li>
+<li>유지보수 작업 후 펌웨어 상태 확인 절차 부재</li>
+<li>부품·펌웨어 출처 검증은 담당자 재량에 맡겨져 있었음</li>
+</ul>`,
+  choices:[
+    {t:"담당자 교육을 강화하고 주의 공지를 붙인다",d:"사람의 경각심으로 재발을 막는다.",score:1,fx:[2,0,0],
+     result:"교육은 필요하지만, 봉인 점검·측정값 대조 같은 절차가 없으면 경각심만으로는 같은 구멍이 남습니다. 사고의 구조적 원인이 그대로인 대책은 보고용으로 보이기 쉽습니다.",
+     lesson:"재발 방지는 구호가 아니라 절차와 자동 점검으로 만듭니다. 사람은 그 절차를 운영하는 역할입니다."},
+    {t:"봉인·포트 통제, 측정값 정기 증명, 유지보수 후 검증, 출처 검증을 절차화한다",d:"물리 통제와 하드웨어 신뢰 검증을 정기 운영 절차로 묶는다.",score:3,fx:[16,-2,12],
+     result:"단말 투입·유지보수·복구 때마다 봉인 확인, 서명·해시 검증, TPM 측정값 대조가 이뤄지는 절차가 세워졌습니다. 다음 이상은 부팅 경고가 아니라 정기 증명 단계에서 먼저 드러나게 됐고, 경영진 보고도 증거 기반으로 이뤄졌습니다.",
+     lesson:"신뢰 기반은 한 번 세우는 것이 아니라 계속 측정·증명하며 유지하는 것입니다. 물리 보안과 공급망 검증이 그 운영의 양 축입니다."},
+    {t:"모든 단말의 펌웨어를 최신 버전으로 일괄 업데이트한다",d:"버전을 올리면 안전해질 것으로 본다.",score:2,fx:[6,-6,2],
+     result:"최신 펌웨어 유지 자체는 좋지만, 서명·출처 검증과 업데이트 후 측정값 재등록이 없으면 “무엇으로 바뀌었는지”를 증명할 수 없습니다. 일괄 작업 중 중단 비용도 컸습니다. 절차화가 먼저입니다.",
+     lesson:"펌웨어 업데이트는 검증된 출처와 변경 기록, 사후 측정이 함께할 때 보안 조치가 됩니다."},
+    {t:"외부 유지보수를 전면 금지하고 내부 인력만으로 운영한다",d:"외부 접근 자체를 끊으면 안전하다고 본다.",score:1,fx:[4,-8,-4],
+     result:"전문 유지보수가 끊겨 설비 가동률이 떨어졌고, 내부 인력의 비인가 작업 가능성이라는 또 다른 경로는 그대로 남았습니다. 공급망 보안은 차단이 아니라 검증과 기록으로 다스리는 문제입니다.",
+     lesson:"공급망·외부 인력 관리는 배제가 아니라 출처 검증, 작업 기록, 사후 확인의 체계입니다."}
+  ]
+}
+];
+
+const VERDICTS=[
+ {label:"위험한 선택",cls:"bad",icon:"⚠"},
+ {label:"아쉬운 선택",cls:"weak",icon:"△"},
+ {label:"양호한 선택",cls:"ok",icon:"○"},
+ {label:"최선의 선택",cls:"best",icon:"◎"}
+];
+
+let state=load()||fresh();
+function fresh(){return {phase:"brief",step:0,gauges:{...START},answers:[],last:null};}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.gauges&&Array.isArray(s.answers))return s;}catch(e){}return null;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function clamp(v){return Math.max(0,Math.min(100,v));}
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function renderGauges(){
+  const map=[["sec","g-sec","o-sec"],["prod","g-prod","o-prod"],["trust","g-trust","o-trust"]];
+  map.forEach(([k,bar,out])=>{
+    const v=state.gauges[k],el=document.getElementById(bar);
+    el.style.width=v+"%"; el.classList.toggle("low",v<35);
+    document.getElementById(out).textContent=v;
+  });
+}
+
+function render(){
+  renderGauges();
+  const app=document.getElementById("app");
+  if(state.phase==="brief") app.innerHTML=briefHTML();
+  else if(state.phase==="play") app.innerHTML=stepHTML();
+  else if(state.phase==="feedback") app.innerHTML=stepHTML()+feedbackHTML();
+  else app.innerHTML=resultHTML();
+  bind();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function briefHTML(){
+  const resumed=state.answers.length>0;
+  return `<section class="card">
+  <h2>사례 브리핑</h2>
+  <div class="grid2">
+    <div class="kv"><b>조직 (가상)</b>자동차 부품 제조사 A공장 — 3번 검사 라인, 품질 검사 단말 QC-01~QC-12 운영</div>
+    <div class="kv"><b>당신의 역할</b>설비 보안 담당자. 생산·품질 부서와 경영진 사이에서 기술 판단을 책임집니다.</div>
+    <div class="kv"><b>초기 상황</b>검사 단말 QC-07이 Secure Boot 검증 실패로 부팅을 중단했습니다. 펌웨어 변조가 의심되지만 확정된 것은 없습니다.</div>
+    <div class="kv"><b>목표</b>① 판정 데이터의 신뢰 확보 ② 생산 중단 최소화 ③ 증거 보존과 원인 규명 ④ 재발 방지</div>
+  </div>
+  <h3>진행 방식</h3>
+  <ul class="tight">
+    <li>총 ${STEPS.length}단계, 각 단계마다 증거 자료를 보고 4개 선택지 중 하나를 고릅니다.</li>
+    <li>선택 즉시 결과와 해설이 나오고, 상단 게이지(보안 수준·생산 연속성·조직 신뢰)가 변합니다.</li>
+    <li>잘못된 선택은 상황을 악화시키지만, 이후 단계에서 회복할 수 있습니다. 끝까지 판단해 보세요.</li>
+    <li>진행 상황은 이 브라우저에 자동 저장됩니다. 숫자 키 1~4로도 선택할 수 있습니다.</li>
+  </ul>
+  <div class="callout blue">판단 기준 힌트: 이 장의 핵심은 “신뢰는 하드웨어·펌웨어에서부터 쌓인다”는 것입니다. 아래 계층이 흔들릴 때 위 계층의 정상 판정을 어디까지 믿을 수 있는지 계속 자문해 보세요.</div>
+  <div class="btnrow">
+    <button class="btn" id="startBtn" type="button">${resumed?"이어서 진행하기":"시뮬레이션 시작"}</button>
+    ${resumed?'<button class="btn ghost" id="restartBtn" type="button">처음부터 다시 하기</button>':""}
+  </div></section>`;
+}
+
+function stepHTML(){
+  const s=STEPS[state.step], done=state.phase!=="play";
+  const pct=Math.round((state.step+(done?1:0))/STEPS.length*100);
+  return `<section class="card">
+  <div class="progressline"><span>${state.step+1} / ${STEPS.length} 단계</span><div class="track"><i style="width:${pct}%"></i></div><span>${pct}%</span></div>
+  <div class="stepmeta"><span class="tag sec-tag">제2장 ${s.section}절</span><span class="tag">${esc(s.sectionName)}</span></div>
+  <h2>${esc(s.title)}</h2>
+  <p class="situation">${esc(s.situation)}</p>
+  <div class="evidence">${s.evidence}</div>
+  ${done?"":`<div class="choices" role="group" aria-label="선택지">
+    ${s.choices.map((c,i)=>`<button class="choice" type="button" data-choice="${i}"><span class="num">${i+1}</span><span><b>${esc(c.t)}</b>${esc(c.d)}</span></button>`).join("")}
+  </div><p class="hint">선택하면 즉시 결과와 해설이 표시되고 게이지가 변합니다.</p>`}
+  </section>`;
+}
+
+function feedbackHTML(){
+  const s=STEPS[state.step], a=state.answers[state.answers.length-1], c=s.choices[a.choice], v=VERDICTS[c.score];
+  const deltas=c.fx.map((d,i)=>{
+    const cls=d>0?"up":d<0?"down":"flat", sign=d>0?"+"+d:""+d;
+    return `<span class="delta ${cls}">${GAUGE_NAMES[i]} ${sign}</span>`;
+  }).join("");
+  const last=state.step===STEPS.length-1;
+  return `<section class="card"><div class="feedback ${v.cls}" style="margin-top:0">
+    <h3>${v.icon} ${v.label} — ${esc(c.t)}</h3>
+    <p><b>결과:</b> ${esc(c.result)}</p>
+    <p><b>해설 (${s.section}절):</b> ${esc(c.lesson)}</p>
+    <div class="deltas">${deltas}</div>
+  </div>
+  <div class="btnrow"><button class="btn" id="nextBtn" type="button">${last?"최종 결과 보기":"다음 단계로"}</button></div>
+  </section>`;
+}
+
+function resultHTML(){
+  const total=state.answers.reduce((sum,a)=>sum+STEPS[a.step].choices[a.choice].score,0);
+  const max=STEPS.length*3, pct=Math.round(total/max*100);
+  const g=state.gauges, avg=Math.round((g.sec+g.prod+g.trust)/3);
+  let grade,msg;
+  if(pct>=85&&g.sec>=60){grade="S";msg="신뢰 기반을 지키면서 생산과 조직 신뢰까지 함께 관리한 모범적인 대응입니다.";}
+  else if(pct>=70){grade="A";msg="핵심 판단을 대부분 옳게 내렸습니다. 아쉬웠던 단계의 해설을 복기해 보세요.";}
+  else if(pct>=50){grade="B";msg="큰 방향은 잡았지만, 신뢰 경계를 여는 선택이 섞여 있었습니다. 단계별 대응표를 확인하세요.";}
+  else if(pct>=30){grade="C";msg="생산 압박에 밀려 검증을 우회한 장면이 많았습니다. 아래 계층부터 믿는 순서를 다시 익혀 보세요.";}
+  else{grade="D";msg="신뢰 기반이 크게 흔들렸습니다. 디브리핑을 읽고 처음부터 다시 도전해 보세요.";}
+  const rows=state.answers.map(a=>{
+    const s=STEPS[a.step],c=s.choices[a.choice],v=VERDICTS[c.score];
+    return `<tr><td>${a.step+1}. ${esc(s.title)}</td><td>${s.section}절<br>${esc(s.sectionName)}</td><td>${esc(c.t)}</td><td><span class="pill ${c.score===3?"ok":c.score===2?"mid":c.score===1?"mid":"bad"}">${v.label}</span></td></tr>`;
+  }).join("");
+  return `<section class="card">
+  <h2>최종 등급과 디브리핑</h2>
+  <div class="gradebox"><div class="grade ${grade==="S"||grade==="A"?"":grade}">${grade}</div>
+  <div class="score">선택 점수 ${total} / ${max}점 (${pct}%) · 최종 게이지 평균 ${avg}점<br>
+  보안 수준 ${g.sec} · 생산 연속성 ${g.prod} · 조직 신뢰 ${g.trust}</div></div>
+  <p style="text-align:center">${msg}</p>
+  <h3>선택 복기 — 단계별 절 대응표</h3>
+  <div style="overflow-x:auto"><table>
+  <tr><th>단계</th><th>대응 절</th><th>당신의 선택</th><th>평가</th></tr>${rows}
+  </table></div>
+  <h3>핵심 교훈</h3>
+  <ul class="tight">
+    <li><b>신뢰는 아래에서 위로 쌓인다 (2.1·2.4):</b> 펌웨어·하드웨어가 의심스러우면 OS와 앱의 “정상” 판정도 잠정적입니다.</li>
+    <li><b>검증 실패는 우회가 아니라 격리·보존의 신호다 (2.3):</b> Secure Boot를 끄는 순간 그 단말이 만드는 데이터 전체가 의심 대상이 됩니다.</li>
+    <li><b>측정값은 지우지 말고 비교·증명한다 (2.4):</b> TPM 측정 부팅과 원격 증명은 하드웨어 신뢰 루트에서 상태를 증명하는 방법이며, 기준값 관리가 전제입니다.</li>
+    <li><b>격리 강도는 위험도에 맞춘다 (2.5):</b> 의심 대상 분석에는 네트워크를 끊은 가상 머신처럼 강한 격리가 적합하고, 컨테이너는 커널 공유를 이해하고 씁니다.</li>
+    <li><b>커널·메모리 보호는 일정과 맞바꾸지 않는다 (2.2):</b> 드라이버 서명, NX·ASLR, 최소 권한은 서로 다른 층의 기본 방어입니다.</li>
+    <li><b>물리 보안과 공급망 검증이 신뢰의 운영이다 (2.6):</b> 봉인·포트 통제, 출처 검증, 유지보수 후 확인 절차가 재발을 막습니다.</li>
+  </ul>
+  <div class="callout">복구는 “다시 켜지는 것”이 아니라 “신뢰를 다시 증명할 수 있는 상태”입니다. 서명 확인 → 재설치 → 재측정 → 감시까지가 한 세트입니다.</div>
+  <div class="btnrow">
+    <button class="btn amber" id="restartBtn" type="button">다시 하기</button>
+  </div></section>`;
+}
+
+function choose(i){
+  if(state.phase!=="play")return;
+  const c=STEPS[state.step].choices[i];
+  state.gauges.sec=clamp(state.gauges.sec+c.fx[0]);
+  state.gauges.prod=clamp(state.gauges.prod+c.fx[1]);
+  state.gauges.trust=clamp(state.gauges.trust+c.fx[2]);
+  state.answers.push({step:state.step,choice:i});
+  state.phase="feedback"; save(); render();
+  const nb=document.getElementById("nextBtn"); if(nb)nb.focus();
+}
+function restart(){state=fresh();save();render();}
+function bind(){
+  const sb=document.getElementById("startBtn");
+  if(sb)sb.onclick=()=>{state.phase=state.answers.length>=STEPS.length?"done":(state.answers.length>state.step?"feedback":"play");save();render();};
+  const rb=document.getElementById("restartBtn");
+  if(rb)rb.onclick=restart;
+  const nb=document.getElementById("nextBtn");
+  if(nb)nb.onclick=()=>{
+    if(state.step>=STEPS.length-1){state.phase="done";}
+    else{state.step+=1;state.phase="play";}
+    save();render();
+  };
+  document.querySelectorAll("[data-choice]").forEach(b=>{
+    b.onclick=()=>choose(parseInt(b.dataset.choice,10));
+  });
+}
+document.getElementById("resetBtn").onclick=()=>{
+  try{localStorage.removeItem(KEY);}catch(e){}
+  state=fresh(); render();
+};
+document.addEventListener("keydown",e=>{
+  if(state.phase==="play"&&["1","2","3","4"].includes(e.key))choose(parseInt(e.key,10)-1);
+});
+render();
+</script>
+</body>
+</html>

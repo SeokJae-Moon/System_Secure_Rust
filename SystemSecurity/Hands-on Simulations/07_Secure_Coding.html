@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제7장 실전 시뮬레이션 — 핀테크 앱 취약점 제보 접수</title>
+<style>
+:root{
+  --slate:#1c2430; --slate2:#242f3f; --emerald:#0e7c66; --emerald-d:#0a5f4f;
+  --amber:#e8a13a; --amber-soft:#fdf3e0; --red:#c0392b; --red-soft:#fdecea;
+  --blue:#2f6db3; --blue-soft:#eaf2fa; --violet:#6c5aa8; --teal-soft:#e6f4f0;
+  --ink:#1e2733; --muted:#5b6a7a; --line:#d9e1e9; --bg:#eef2f5; --card:#ffffff;
+  --radius:14px; --shadow:0 2px 10px rgba(28,36,48,.08);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;font-size:16px}
+button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px 64px}
+/* 헤더 */
+header.hero{background:linear-gradient(135deg,var(--slate) 0%,var(--slate2) 70%,#1d3a36 100%);color:#fff;padding:34px 0 28px;margin-bottom:0}
+.hero .wrap{padding-bottom:0}
+.badge{display:inline-block;background:var(--emerald);color:#fff;font-weight:700;font-size:.82rem;letter-spacing:.06em;padding:5px 14px;border-radius:999px;margin-bottom:14px}
+.badge .dot{color:var(--amber)}
+.hero h1{margin:0 0 8px;font-size:1.85rem;line-height:1.3;word-break:keep-all}
+.hero .sub{color:#b9c7d6;margin:0 0 16px;max-width:720px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px}
+.hero-meta span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 12px;font-size:.85rem;color:#dce7f2}
+.hero-meta b{color:var(--amber);font-weight:700}
+/* 게이지 바 */
+.gauge-bar{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(28,36,48,.06)}
+.gauge-bar .wrap{padding-top:10px;padding-bottom:10px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:center}
+.gauge{min-width:0}
+.gauge .g-head{display:flex;justify-content:space-between;font-size:.82rem;font-weight:700;color:var(--slate);margin-bottom:3px}
+.gauge .g-head .val{font-variant-numeric:tabular-nums}
+.g-track{height:10px;background:#e3eaf0;border-radius:999px;overflow:hidden}
+.g-fill{height:100%;border-radius:999px;transition:width .7s ease,background .4s}
+.g-sec .g-fill{background:var(--emerald)} .g-sch .g-fill{background:var(--blue)} .g-tru .g-fill{background:var(--amber)}
+.g-fill.low{background:var(--red)!important}
+.reset-btn{background:#fff;border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:7px 12px;font-size:.83rem;font-weight:600;white-space:nowrap}
+.reset-btn:hover{border-color:var(--red);color:var(--red)}
+@media(max-width:640px){.gauge-bar .wrap{grid-template-columns:1fr 1fr 1fr;gap:8px}.reset-btn{grid-column:1/-1;justify-self:end;padding:4px 10px}.gauge .g-head{font-size:.74rem}}
+/* 카드 공통 */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:26px;margin-top:22px}
+.card h2{margin:0 0 12px;font-size:1.35rem;color:var(--slate);word-break:keep-all}
+.card h3{margin:20px 0 8px;font-size:1.05rem;color:var(--slate)}
+.card p{margin:0 0 12px}
+.sec-tag{display:inline-block;background:var(--teal-soft);color:var(--emerald-d);font-weight:700;font-size:.8rem;padding:3px 11px;border-radius:999px;margin-bottom:10px}
+.fiction-note{background:var(--amber-soft);border:1px solid #f0d9ab;border-left:5px solid var(--amber);border-radius:10px;padding:12px 16px;font-size:.93rem;margin:14px 0}
+.role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+.role-box{background:#f6f9fb;border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.role-box .rb-t{font-weight:800;color:var(--slate);font-size:.92rem;margin-bottom:4px}
+.role-box .rb-d{font-size:.9rem;color:var(--muted)}
+.goal-list{margin:8px 0 4px;padding-left:20px}
+.goal-list li{margin-bottom:6px}
+.btn{display:inline-block;border:none;border-radius:11px;padding:13px 26px;font-size:1rem;font-weight:800;transition:transform .1s,background .2s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--emerald);color:#fff}
+.btn-primary:hover{background:var(--emerald-d)}
+.btn-slate{background:var(--slate);color:#fff}
+.btn-slate:hover{background:var(--slate2)}
+.btn-ghost{background:#fff;border:1.5px solid var(--line);color:var(--slate)}
+.btn-ghost:hover{border-color:var(--emerald);color:var(--emerald-d)}
+.start-row{margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.saved-note{font-size:.88rem;color:var(--muted)}
+/* 진행 표시 */
+.progress-row{display:flex;align-items:center;gap:12px;margin-top:22px}
+.progress-label{font-weight:800;color:var(--slate);font-size:.92rem;white-space:nowrap}
+.progress-track{flex:1;height:9px;background:#dde6ee;border-radius:999px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--emerald),#14a085);border-radius:999px;transition:width .6s ease}
+.step-dots{display:flex;gap:5px}
+.step-dots i{width:11px;height:11px;border-radius:50%;background:#cbd8e3;display:block}
+.step-dots i.done{background:var(--emerald)} .step-dots i.now{background:var(--amber);box-shadow:0 0 0 3px rgba(232,161,58,.3)}
+@media(max-width:560px){.step-dots{display:none}}
+/* 증거 카드 */
+.evidence{border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin:16px 0;background:#fbfcfd}
+.ev-head{display:flex;align-items:center;gap:10px;background:var(--slate);color:#fff;padding:10px 16px;font-weight:700;font-size:.93rem;flex-wrap:wrap}
+.ev-head .ev-kind{background:var(--amber);color:#3a2a08;font-size:.75rem;font-weight:800;padding:2px 10px;border-radius:999px}
+.ev-head .ev-time{margin-left:auto;font-weight:400;font-size:.82rem;color:#aebfd1}
+.ev-body{padding:16px 18px;font-size:.95rem}
+.ev-body p{margin:0 0 9px}
+.ev-body .sig{color:var(--muted);font-size:.88rem;border-top:1px dashed var(--line);padding-top:9px;margin-top:11px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;margin:0}
+.kv dt{font-weight:700;color:var(--muted);font-size:.88rem}
+.kv dd{margin:0;word-break:keep-all}
+@media(max-width:520px){.kv{grid-template-columns:96px 1fr}}
+table.ev-table{width:100%;border-collapse:collapse;font-size:.9rem}
+table.ev-table th,table.ev-table td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;word-break:keep-all}
+table.ev-table th{background:#eef3f7;color:var(--slate)}
+table.ev-table tr.hl td{background:var(--amber-soft);font-weight:600}
+.tag{display:inline-block;font-size:.76rem;font-weight:800;padding:1px 9px;border-radius:999px;vertical-align:middle}
+.tag-red{background:var(--red-soft);color:var(--red)} .tag-amber{background:var(--amber-soft);color:#8a5c10}
+.tag-green{background:var(--teal-soft);color:var(--emerald-d)} .tag-blue{background:var(--blue-soft);color:var(--blue)}
+.tag-violet{background:#efebf8;color:var(--violet)}
+.callout{border-radius:10px;padding:13px 16px;margin:14px 0;font-size:.94rem}
+.callout-blue{background:var(--blue-soft);border-left:5px solid var(--blue)}
+.callout-red{background:var(--red-soft);border-left:5px solid var(--red)}
+.callout-green{background:var(--teal-soft);border-left:5px solid var(--emerald)}
+.callout b.t{display:block;margin-bottom:3px}
+/* 선택지 */
+.q-text{font-weight:800;font-size:1.06rem;color:var(--slate);margin:20px 0 12px;word-break:keep-all}
+.choices{display:grid;gap:11px}
+.choice{display:flex;gap:13px;text-align:left;width:100%;background:#fff;border:1.8px solid var(--line);border-radius:12px;padding:15px 17px;font-size:.98rem;line-height:1.55;color:var(--ink);transition:border-color .15s,background .15s,transform .1s;min-height:56px;align-items:flex-start}
+.choice:hover:not(:disabled){border-color:var(--emerald);background:#f4faf8}
+.choice:active:not(:disabled){transform:scale(.995)}
+.choice .key{flex:0 0 auto;width:28px;height:28px;border-radius:8px;background:var(--slate);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:.9rem;margin-top:1px}
+.choice .c-body{flex:1;min-width:0}
+.choice .c-title{font-weight:700;display:block;word-break:keep-all}
+.choice .c-desc{color:var(--muted);font-size:.9rem;display:block;margin-top:2px;word-break:keep-all}
+.choice:disabled{cursor:default;opacity:.75}
+.choice.picked-best{border-color:var(--emerald);background:var(--teal-soft);opacity:1}
+.choice.picked-ok{border-color:var(--amber);background:var(--amber-soft);opacity:1}
+.choice.picked-bad{border-color:var(--red);background:var(--red-soft);opacity:1}
+.choice.reveal-best{border-color:var(--emerald);border-style:dashed;opacity:1}
+.kbd-hint{font-size:.83rem;color:var(--muted);margin-top:10px}
+kbd{background:#eef2f5;border:1px solid var(--line);border-bottom-width:2.5px;border-radius:5px;padding:0 6px;font-family:inherit;font-size:.82em}
+/* 결과 패널 */
+.feedback{margin-top:18px;border-radius:12px;padding:18px 20px;border:1.5px solid;animation:slideIn .35s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.feedback.best{background:var(--teal-soft);border-color:var(--emerald)}
+.feedback.ok{background:var(--amber-soft);border-color:var(--amber)}
+.feedback.bad{background:var(--red-soft);border-color:var(--red)}
+.feedback .fb-head{font-weight:800;font-size:1.05rem;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.feedback p{margin:0 0 10px}
+.delta-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.delta-chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:.87rem;font-weight:700}
+.delta-chip .up{color:var(--emerald-d)} .delta-chip .down{color:var(--red)} .delta-chip .flat{color:var(--muted)}
+.recovery{background:#fff;border:1px dashed var(--amber);border-radius:9px;padding:10px 14px;font-size:.92rem;margin-top:10px}
+.next-row{margin-top:16px;text-align:right}
+/* 디브리핑 */
+.grade-hero{text-align:center;padding:10px 0 4px}
+.grade-letter{font-size:4.2rem;font-weight:900;line-height:1;color:var(--emerald)}
+.grade-letter.g-b{color:var(--blue)} .grade-letter.g-c{color:var(--amber)} .grade-letter.g-d{color:var(--red)}
+.grade-title{font-size:1.25rem;font-weight:800;color:var(--slate);margin:8px 0 4px}
+.final-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.fg-box{background:#f6f9fb;border:1px solid var(--line);border-radius:11px;padding:14px;text-align:center}
+.fg-box .fg-v{font-size:1.7rem;font-weight:900;color:var(--slate)}
+.fg-box .fg-l{font-size:.85rem;color:var(--muted);font-weight:700}
+.review-item{border:1px solid var(--line);border-radius:11px;padding:14px 17px;margin-bottom:10px;background:#fbfcfd}
+.review-item .rv-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:800;color:var(--slate);margin-bottom:5px}
+.review-item p{margin:0;font-size:.93rem;color:#3c4a59}
+.map-table{width:100%;border-collapse:collapse;font-size:.9rem;margin:12px 0}
+.map-table th,.map-table td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;word-break:keep-all}
+.map-table th{background:var(--slate);color:#fff}
+.map-table tr:nth-child(even) td{background:#f6f9fb}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.lesson-list{padding-left:20px;margin:8px 0}
+.lesson-list li{margin-bottom:8px}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:.85rem;text-align:center;padding:26px 16px 10px}
+@media(max-width:640px){
+  .card{padding:19px 16px}.hero h1{font-size:1.45rem}.hero{padding:26px 0 22px}
+  .btn{width:100%;text-align:center}.next-row .btn{width:auto}
+  .grade-letter{font-size:3.4rem}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge">실전 시뮬레이션 <span class="dot">●</span> 시스템보안개론 제7장</span>
+    <h1>핀테크 앱 취약점 제보 접수<br>— 패치인가, 출시인가</h1>
+    <p class="sub">소프트웨어 취약점과 안전한 개발. 외부 보안 연구자의 제보 메일 한 통에서 시작해 심각도 평가, 패치 우선순위, 릴리스 일정과의 충돌, 책임 있는 공개까지 제품 보안 담당자의 판단을 직접 내려 봅니다.</p>
+    <div class="hero-meta">
+      <span>역할 <b>제품 보안 담당자</b></span>
+      <span>단계 <b>8단계</b></span>
+      <span>대응 절 <b>7.1 ~ 7.6</b></span>
+      <span>게이지 <b>제품 보안 · 출시 일정 · 사용자 신뢰</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="gauge-bar" role="region" aria-label="현재 게이지">
+  <div class="wrap">
+    <div class="gauge g-sec"><div class="g-head"><span>제품 보안</span><span class="val" id="val-sec">65</span></div><div class="g-track"><div class="g-fill" id="fill-sec" style="width:65%"></div></div></div>
+    <div class="gauge g-sch"><div class="g-head"><span>출시 일정</span><span class="val" id="val-sch">80</span></div><div class="g-track"><div class="g-fill" id="fill-sch" style="width:80%"></div></div></div>
+    <div class="gauge g-tru"><div class="g-head"><span>사용자 신뢰</span><span class="val" id="val-tru">75</span></div><div class="g-track"><div class="g-fill" id="fill-tru" style="width:75%"></div></div></div>
+    <button type="button" class="reset-btn" id="resetBtn" aria-label="진행 상황 초기화">↺ 초기화</button>
+  </div>
+</div>
+
+<main class="wrap">
+  <!-- ① 브리핑 -->
+  <section class="card" id="briefing" aria-labelledby="briefingTitle">
+    <span class="sec-tag">브리핑</span>
+    <h2 id="briefingTitle">월요일 오전 9시 12분, 제보 메일 한 통</h2>
+    <p>당신은 가상의 핀테크 기업 <b>「한결페이」</b>의 제품 보안 담당자입니다. 한결페이 앱은 간편 송금과 거래 내역 조회를 제공하며, 이번 주 금요일에는 제휴 프로모션과 맞물린 대규모 기능 업데이트(v4.2) 출시가 예정되어 있습니다. 마케팅 캠페인과 제휴사 계약 일정이 이미 확정된 상태입니다.</p>
+    <p>방금 보안 제보 전용 메일함으로 외부 보안 연구자의 메일이 도착했습니다. 제목은 <b>「거래 내역 조회 기능에서 다른 사용자의 정보가 조회되는 문제 제보」</b>. 연구자는 책임 있는 공개(responsible disclosure) 원칙에 따라 먼저 회사에 알렸다고 밝히고 있습니다.</p>
+    <div class="fiction-note"><b>가상 사례 안내</b> — 이 시뮬레이션의 기업·제품·인물·수치는 모두 학습을 위해 만든 가상 설정이며, 실제 기업이나 사건과 관련이 없습니다. 취약점은 방어 판단을 연습하기 위한 개념 수준으로만 서술합니다.</div>
+    <div class="role-grid">
+      <div class="role-box"><div class="rb-t">당신의 역할</div><div class="rb-d">제품 보안 담당자. 제보 접수부터 심각도 평가, 패치 조율, 공개 대응까지의 판단을 책임집니다.</div></div>
+      <div class="role-box"><div class="rb-t">함께 일하는 사람들</div><div class="rb-d">백엔드 개발팀, 릴리스 매니저, 고객지원팀, 법무·커뮤니케이션팀, 그리고 제보한 외부 연구자.</div></div>
+      <div class="role-box"><div class="rb-t">판단의 축</div><div class="rb-d">제품 보안, 출시 일정, 사용자 신뢰. 셋을 모두 지키는 선택은 드뭅니다. 무엇을 먼저 지킬지 근거를 갖고 결정하세요.</div></div>
+    </div>
+    <h3>이 시뮬레이션에서 연습하는 것</h3>
+    <ul class="goal-list">
+      <li>취약점 제보를 접수하고 재현·영향 범위를 확인하는 절차 (7.1, 7.4)</li>
+      <li>CVSS 관점에서 심각도를 평가하고 패치 우선순위를 정하는 판단 (7.1)</li>
+      <li>임시 완화와 근본 패치, 회귀 테스트를 구분하는 안전한 개발 활동 (7.5)</li>
+      <li>릴리스 일정과 보안이 충돌할 때 DevSecOps 파이프라인으로 조율하는 방법 (7.6)</li>
+      <li>제보자와의 소통, 공개 시점, 사후 회고와 재발 방지 (7.1, 7.5, 7.6)</li>
+    </ul>
+    <p style="color:var(--muted);font-size:.92rem">각 단계마다 상황과 증거 카드(제보 메일, 취약점 보고서, 릴리스 일정표 등)를 읽고 선택지 3~4개 중 하나를 고릅니다. 선택 즉시 결과와 해설이 나오고 게이지가 움직입니다. 잘못 골라도 상황은 악화될 뿐 끝나지 않으며, 이후 단계의 판단으로 회복할 수 있습니다. 진행 상황은 이 브라우저에 자동 저장됩니다.</p>
+    <div class="start-row">
+      <button type="button" class="btn btn-primary" id="startBtn">시뮬레이션 시작하기</button>
+      <span class="saved-note" id="savedNote"></span>
+    </div>
+  </section>
+
+  <!-- 진행 표시 + 단계 -->
+  <div id="stageArea" class="hidden">
+    <div class="progress-row" aria-hidden="true">
+      <span class="progress-label" id="progressLabel">1 / 8 단계</span>
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:12.5%"></div></div>
+      <div class="step-dots" id="stepDots"></div>
+    </div>
+    <section class="card" id="stepCard" aria-live="polite"></section>
+  </div>
+
+  <!-- 디브리핑 -->
+  <section class="card hidden" id="debrief" aria-labelledby="debriefTitle"></section>
+</main>
+
+<footer>시스템보안개론 제7장 소프트웨어 취약점과 안전한 개발 · 실전 시뮬레이션 (가상 사례) · 진행 상황은 이 기기의 브라우저에만 저장됩니다.</footer>
+
+<script>
+"use strict";
+/* ============ 데이터 ============ */
+var STEPS = [
+{
+  sec:"7.1 취약점의 생애주기 · 7.4 권한 검증 누락과 IDOR",
+  title:"1단계 — 제보 메일, 첫 대응",
+  situation:[
+    "보안 제보 메일함에 외부 연구자의 메일이 도착했습니다. 거래 내역 조회 기능에서 로그인한 사용자가 요청에 담긴 거래 식별자를 바꾸는 것만으로 다른 사용자의 거래 내역을 볼 수 있다는 내용입니다. 서버가 '요청한 사람이 그 거래의 주인인지'를 확인하지 않는, 전형적인 권한 검증 누락(IDOR, Insecure Direct Object Reference) 유형으로 보입니다.",
+    "연구자는 자신의 계정 두 개로만 확인했고, 실제 타인의 정보는 열람하지 않았다고 밝히며, 패치 후 공개 일정을 협의하고 싶다고 적었습니다. 아직 회사 내부에서는 아무도 이 문제를 모릅니다."
+  ],
+  evidence:{kind:"제보 메일", title:"보안 제보 메일함 수신", time:"월요일 09:12",
+    html:"<p><b>제목:</b> 거래 내역 조회 기능에서 다른 사용자의 정보가 조회되는 문제 제보</p>"
+      +"<p>안녕하세요. 한결페이 앱의 거래 내역 조회 기능을 점검하던 중, 로그인한 상태에서 조회 요청의 거래 식별자를 다른 값으로 바꾸면 본인 소유가 아닌 거래 내역까지 응답으로 돌아오는 것을 확인했습니다. 제 계정 두 개로만 검증했으며, 실제 다른 사용자의 정보는 열람하지 않았습니다.</p>"
+      +"<p>책임 있는 공개 원칙에 따라 먼저 알려드립니다. 접수 확인과 예상 패치 일정을 회신해 주시면, 공개 시점은 협의해 정하고 싶습니다. 상세 재현 절차는 첨부 보고서를 참고해 주세요.</p>"
+      +"<p class='sig'>— 외부 보안 연구자 (가상 인물) · 첨부: 취약점 보고서 1건</p>"},
+  question:"제품 보안 담당자로서 가장 먼저 할 일은 무엇입니까?",
+  choices:[
+    {t:"접수를 확인하는 회신을 보내고, 내부 보안 채널에 제보를 등록해 재현 검증에 착수한다",
+     d:"연구자에게 접수 사실과 담당자, 다음 연락 시점을 알리고 내부 티켓을 만든다.",
+     verdict:"best", delta:[6,0,6],
+     result:"연구자는 신속한 접수 확인에 안심하고 추가 정보를 협조적으로 제공했습니다. 내부에서는 보안 티켓이 생성되어 백엔드 담당자가 격리된 테스트 환경에서 재현을 시작했습니다. 취약점 생애주기의 첫 단추인 '발견·접수'가 기록으로 남았습니다.",
+     explain:"책임 있는 공개는 제보자와의 신뢰로 굴러갑니다. 접수 확인 회신은 비용이 거의 들지 않으면서 제보자가 성급히 공개로 돌아서는 것을 막는 가장 효과적인 조치입니다. 동시에 내부 등록과 재현 착수가 있어야 심각도 평가와 패치 논의가 근거를 갖습니다(7.1.1)."},
+    {t:"일단 내부 재현부터 마친 뒤, 사실로 확인되면 그때 연구자에게 회신한다",
+     d:"확인되지 않은 제보에 먼저 답하면 괜한 약속이 될 수 있으니 검증을 우선한다.",
+     verdict:"ok", delta:[3,-2,-3],
+     result:"재현은 반나절 만에 성공했지만, 그사이 연구자는 아무 회신이 없어 메일이 묻힌 것인지 걱정하며 후속 메일을 보냈습니다. 검증 자체는 올바랐으나 소통의 공백이 신뢰를 조금 깎았습니다.",
+     explain:"재현 검증은 필수이지만, 접수 확인 회신과 병행할 수 있는 일입니다. '확인 중이며 언제까지 다시 연락하겠다'는 짧은 회신만으로 제보자의 불안을 크게 줄일 수 있습니다. 검증과 소통은 순서가 아니라 병렬로 가는 것이 원칙입니다."},
+    {t:"금요일 출시가 코앞이니, 출시 이후에 검토하겠다고 메일을 보관해 둔다",
+     d:"지금은 v4.2 출시에 전원이 집중해야 할 때다.",
+     verdict:"bad", delta:[-10,4,-8],
+     result:"출시 일정은 잠시 평온해졌지만, 패치되지 않은 취약점이 그대로 운영 환경에 남아 있습니다. 연구자는 무응답이 길어지면 공개 일정을 앞당길 수 있고, 그때는 회사가 통제할 수 없는 방식으로 문제가 알려지게 됩니다.",
+     explain:"취약점은 발견된 순간부터 '누가 먼저 악용하거나 공개하는가'의 시간 싸움이 됩니다(7.1.3). 접수를 미루는 것은 위험을 없애는 것이 아니라 대응 주도권만 잃는 선택입니다. 일정 압박이 있어도 접수·평가까지는 즉시 진행해야 합니다.",
+     recovery:"회복 경로: 다음 단계에서 심각도를 정확히 평가하고, 이후 단계에서 핫픽스를 출시 일정과 분리해 추진하면 잃은 신뢰와 보안을 상당 부분 되찾을 수 있습니다."},
+    {t:"법무팀에 먼저 전달해 연구자에게 법적 조치를 경고하는 메일을 보내게 한다",
+     d:"허가 없는 점검은 문제 삼을 수 있으니 강하게 대응한다.",
+     verdict:"bad", delta:[-6,0,-12],
+     result:"연구자는 선의로 제보했는데 위협으로 돌아오자 협조를 중단했고, 이 사실이 보안 커뮤니티에 알려질 경우 회사의 평판은 크게 손상됩니다. 정작 취약점 정보는 더 얻을 수 없게 됐습니다.",
+     explain:"선의의 제보자를 위협하는 대응은 책임 있는 공개 생태계를 스스로 무너뜨리는 일입니다. 이후 다른 연구자들이 문제를 발견해도 회사에 알리지 않고 바로 공개하거나 침묵하게 되어, 결국 회사가 더 큰 위험을 떠안습니다.",
+     recovery:"회복 경로: 이후 단계에서 제보자에게 감사와 협의 의사를 분명히 전하면 관계 회복의 여지가 있습니다. 다만 첫인상의 손상은 쉽게 지워지지 않으니, 남은 단계에서 소통의 질로 만회하세요."}
+  ]
+},
+{
+  sec:"7.1.2 CVE와 CVSS 심각도 평가",
+  title:"2단계 — 심각도는 얼마나 높은가",
+  situation:[
+    "테스트 환경에서 재현에 성공했습니다. 일반 사용자 계정으로 로그인한 뒤 거래 식별자를 바꾸면 다른 사용자의 거래 일시, 금액, 상대방 이름 일부가 조회됩니다. 송금 실행이나 잔액 변경은 불가능했고, 조회만 가능했습니다. 다만 식별자가 순차적으로 증가하는 형태라, 자동화된 반복 요청으로 많은 사용자의 내역을 긁어모을 수 있는 구조입니다.",
+    "개발팀은 '조회만 되니 중간 정도 아니냐'고 하고, 사업팀은 심각도 등급에 따라 출시 일정 조정 여부가 달라지니 근거 있는 평가를 요구합니다. CVSS 기본 지표로 평가해 봅시다."
+  ],
+  evidence:{kind:"취약점 보고서", title:"내부 재현 검증 결과", time:"월요일 15:40",
+    html:"<dl class='kv'>"
+      +"<dt>취약점 유형</dt><dd>권한 검증 누락(IDOR) — 거래 내역 조회 API가 요청자와 거래 소유자의 일치 여부를 확인하지 않음</dd>"
+      +"<dt>공격 조건</dt><dd>네트워크를 통해 원격 접근 가능, 일반 사용자 로그인 필요, 특별한 사용자 상호작용 불필요</dd>"
+      +"<dt>영향 범위</dt><dd>다른 사용자의 거래 일시·금액·상대방 이름 일부 조회 가능. 송금·잔액 변경은 불가</dd>"
+      +"<dt>확장 가능성</dt><dd>거래 식별자가 순차 증가하는 형태라 반복 요청으로 대량 수집 가능</dd>"
+      +"<dt>악용 흔적</dt><dd>최근 로그에서 비정상적인 대량 조회 패턴은 아직 확인되지 않음 (점검 진행 중)</dd>"
+      +"</dl>"},
+  question:"이 취약점의 심각도를 어떻게 평가하고 보고하겠습니까?",
+  choices:[
+    {t:"CVSS 지표로 근거를 세워 '높음(High)' 수준으로 평가한다",
+     d:"공격 경로 네트워크, 공격 복잡도 낮음, 낮은 권한 필요, 기밀성 영향 높음 — 조회 전용이라도 금융 거래 정보의 대량 노출 가능성을 반영한다.",
+     verdict:"best", delta:[7,-3,4],
+     result:"지표별 근거가 붙은 평가 덕분에 개발팀과 사업팀 모두 등급을 납득했습니다. '높음' 등급에 따라 패치가 최우선 순위로 올라갔고, 출시 일정 조정 논의도 감정이 아닌 근거 위에서 시작됐습니다.",
+     explain:"CVSS는 심각도를 숫자와 벡터로 표현해 조직 내 우선순위 논의를 객관화하는 도구입니다(7.1.2). 인증이 필요하다는 점은 점수를 낮추지만, 금융 거래 내역이라는 데이터의 민감도와 대량 수집 가능성이 기밀성 영향을 끌어올립니다. 중요한 것은 점수 자체보다 지표 선택의 근거를 남기는 것입니다."},
+    {t:"'조회만 가능하니 중간(Medium)'으로 평가해 출시 후 정기 패치에 넣는다",
+     d:"돈이 빠져나가는 게 아니므로 급하지 않다고 본다.",
+     verdict:"bad", delta:[-9,5,-6],
+     result:"일정은 지켰지만 평가는 위험을 과소평가한 것이었습니다. 거래 내역은 그 자체로 민감한 금융 정보이며, 대량 수집되면 피싱·사칭의 재료가 됩니다. 나중에 실제 악용이나 공개가 일어나면 '알고도 낮게 평가했다'는 기록이 더 큰 신뢰 손상으로 돌아옵니다.",
+     explain:"심각도 평가에서 '쓰기 가능 여부'만 보면 안 됩니다. 기밀성 침해의 규모, 데이터 민감도, 자동화 가능성을 함께 봐야 합니다. 등급을 낮춰 일정을 지키는 것은 위험을 줄이는 게 아니라 위험의 존재를 문서에서 지우는 일입니다.",
+     recovery:"회복 경로: 다음 단계의 영향 범위 조사에서 대량 수집 가능성을 확인하고 등급을 상향 조정하면, 늦었지만 올바른 우선순위로 되돌릴 수 있습니다."},
+    {t:"최악을 가정해 '치명적(Critical)'으로 선언하고 전사 비상 체제를 가동한다",
+     d:"금융 앱이니 일단 최고 등급으로 올려 경각심을 준다.",
+     verdict:"ok", delta:[2,-8,-2],
+     result:"조직은 즉각 움직였지만, 근거보다 부풀린 등급은 곧 피로를 부릅니다. 송금 불가·인증 필요라는 사실이 알려지자 '보안팀이 과장한다'는 인식이 생겨, 다음번 진짜 치명적 사안에서 동원력이 약해질 수 있습니다.",
+     explain:"심각도 인플레이션도 과소평가만큼 해롭습니다. CVSS의 가치는 일관된 기준에 있으며, 등급을 임의로 올리면 우선순위 체계 전체의 신뢰가 무너집니다. 긴급성은 등급이 아니라 대응 속도로 보여주는 것이 좋습니다."},
+    {t:"평가를 미루고 '일단 고치고 보자'며 개발팀에 바로 수정을 맡긴다",
+     d:"등급 논의에 시간 쓰지 말고 패치부터 시작한다.",
+     verdict:"ok", delta:[3,-4,-2],
+     result:"수정은 빨리 시작됐지만, 심각도 기록이 없어 출시 일정 조정이나 공개 시점 협의에서 근거로 쓸 문서가 없습니다. 나중에 '왜 이걸 먼저 했는가'를 설명할 기록도 남지 않았습니다.",
+     explain:"빠른 착수는 좋지만 평가와 기록은 병행해야 합니다. 심각도 평가는 패치 우선순위뿐 아니라 공개 일정, 사용자 안내 여부, 사후 회고의 기준이 됩니다. 30분의 평가가 이후 모든 의사결정의 근거가 됩니다."}
+  ]
+},
+{
+  sec:"7.3 입력 검증 취약점 · 7.4 인증·세션·접근 제어 취약점",
+  title:"3단계 — 영향 범위는 어디까지인가",
+  situation:[
+    "패치 방향은 정해졌습니다. 그런데 거래 내역 조회 말고도 비슷한 패턴의 API가 여럿 있습니다. 쿠폰 조회, 알림 내역, 계좌 별칭 조회 등이 같은 방식으로 식별자를 받아 응답합니다. 제보된 한 곳만 고치면 같은 유형의 구멍이 다른 곳에 남아 있을 수 있습니다.",
+    "동시에 운영 로그에서 실제로 악용이 있었는지 확인해야 합니다. 한 사용자의 계정으로 짧은 시간에 비정상적으로 많은 서로 다른 거래를 조회한 기록이 있는지 살펴보는 중입니다."
+  ],
+  evidence:{kind:"점검 목록", title:"유사 패턴 API와 로그 점검 현황", time:"화요일 10:05",
+    html:"<div class='table-scroll'><table class='ev-table'><tr><th>대상</th><th>현재 상태</th><th>비고</th></tr>"
+      +"<tr class='hl'><td>거래 내역 조회 API</td><td><span class='tag tag-red'>취약 확인</span></td><td>제보된 지점, 재현 완료</td></tr>"
+      +"<tr><td>쿠폰·혜택 조회 API</td><td><span class='tag tag-amber'>미점검</span></td><td>같은 개발 패턴으로 추정</td></tr>"
+      +"<tr><td>알림 내역 조회 API</td><td><span class='tag tag-amber'>미점검</span></td><td>식별자 기반 조회 구조</td></tr>"
+      +"<tr><td>계좌 별칭·메모 조회 API</td><td><span class='tag tag-amber'>미점검</span></td><td>개인 메모 포함 가능성</td></tr>"
+      +"<tr><td>운영 로그 (최근 90일)</td><td><span class='tag tag-blue'>분석 중</span></td><td>대량 조회 패턴 탐지 규칙 적용 중</td></tr>"
+      +"</table></div>"},
+  question:"영향 범위 조사를 어떻게 진행하겠습니까?",
+  choices:[
+    {t:"유사 패턴 API 전체를 점검하고, 로그에서 악용 흔적을 함께 확인한다",
+     d:"제보 지점만이 아니라 같은 유형이 존재할 수 있는 모든 조회 API를 목록화해 소유자 검증 여부를 확인한다.",
+     verdict:"best", delta:[8,-4,5],
+     result:"점검 결과 쿠폰 조회 API에서도 같은 유형의 검증 누락이 발견되어 함께 패치 대상에 올랐습니다. 로그 분석에서는 대량 악용으로 볼 만한 패턴이 없음을 확인해, 사용자 안내 범위를 판단할 근거도 확보했습니다.",
+     explain:"취약점은 대개 '한 곳의 실수'가 아니라 '반복되는 개발 패턴'의 결과입니다. 입력 검증과 접근 제어는 모든 엔드포인트에서 일관되게 적용되어야 하며(7.3, 7.4), 제보를 계기로 동종 취약점을 전수 점검하는 것이 재발을 막는 핵심 습관입니다. 악용 흔적 확인은 공개·안내 판단의 전제입니다."},
+    {t:"제보된 거래 내역 API만 신속히 고치고 나머지는 다음 분기 점검으로 넘긴다",
+     d:"범위를 좁혀야 금요일 출시 전에 패치를 끝낼 수 있다.",
+     verdict:"bad", delta:[-8,5,-5],
+     result:"패치는 빨랐지만 쿠폰 조회 API의 같은 구멍이 그대로 남았습니다. 제보자나 다른 연구자가 그 지점을 발견해 공개하면, '한 곳만 막고 끝냈다'는 비판과 함께 두 번째 위기가 옵니다.",
+     explain:"범위를 좁히는 속도전은 같은 유형의 취약점을 남기는 대가를 치릅니다. 특히 패턴이 코드로 복제된 경우, 한 곳의 발견은 다른 곳의 존재를 강하게 시사합니다. 최소한 목록화와 우선순위라도 남겨야 합니다.",
+     recovery:"회복 경로: 회고 단계에서 전수 점검과 자동화된 권한 검증 테스트를 재발 방지 대책으로 확정하면, 남은 구멍을 체계적으로 닫을 수 있습니다."},
+    {t:"악용 흔적이 확인될 때까지 패치를 보류하고 로그 분석 결과부터 기다린다",
+     d:"실제 피해가 없으면 급할 이유가 없다고 본다.",
+     verdict:"bad", delta:[-9,-2,-4],
+     result:"로그 분석에 며칠이 걸리는 동안 취약점은 그대로 열려 있었습니다. 악용 흔적이 '없다'는 것은 아직 발견되지 않았다는 뜻일 뿐, 지금 이 순간 악용이 시작되지 않는다는 보장이 아닙니다.",
+     explain:"패치와 조사는 병렬로 가야 합니다. 로그 분석은 피해 규모와 안내 범위를 정하기 위한 것이지, 패치 착수의 조건이 아닙니다. 알려진 취약점을 열어 두는 기간이 길수록 제로데이 상태의 위험이 커집니다(7.1.3).",
+     recovery:"회복 경로: 다음 단계에서 임시 완화를 먼저 적용해 노출을 끊으면, 조사와 패치를 병행할 시간을 벌 수 있습니다."},
+    {t:"점검 범위를 전체 앱으로 넓혀 모든 기능을 처음부터 다시 보안 검토한다",
+     d:"이 기회에 앱 전체를 샅샅이 뒤져야 한다.",
+     verdict:"ok", delta:[4,-9,1],
+     result:"의도는 좋았지만 범위가 너무 넓어 정작 제보 지점의 패치까지 늦어졌습니다. 출시 일정은 크게 흔들리고, 팀은 어디에 집중해야 할지 혼란스러워졌습니다.",
+     explain:"전수 점검은 필요하지만 우선순위가 있어야 합니다. 같은 패턴의 조회 API부터, 그다음 민감도가 높은 기능 순으로 좁혀 가는 것이 현실적입니다. 범위를 무한히 넓히는 것은 결국 아무것도 제때 끝내지 못하는 길입니다."}
+  ]
+},
+{
+  sec:"7.5 안전한 개발 활동",
+  title:"4단계 — 임시 완화와 근본 패치",
+  situation:[
+    "개발팀이 두 가지 안을 가져왔습니다. 하나는 조회 API 앞단에 요청 횟수 제한과 비정상 패턴 차단을 거는 임시 완화로, 오늘 안에 적용할 수 있지만 근본 원인인 소유자 검증 누락은 남습니다. 다른 하나는 모든 조회 API에 소유자 검증을 넣는 근본 패치로, 이틀 정도 걸리고 회귀 테스트가 필요합니다.",
+    "금요일 출시까지는 사흘이 남았습니다. 어느 쪽을 택하든, 검증 로직이 클라이언트(앱)가 아니라 서버에서 강제되어야 한다는 점은 분명합니다. 앱에서 화면만 숨기는 방식은 요청을 직접 보내는 공격을 막지 못합니다."
+  ],
+  evidence:{kind:"개발팀 제안", title:"대응 방안 비교", time:"화요일 16:30",
+    html:"<div class='table-scroll'><table class='ev-table'><tr><th>방안</th><th>내용</th><th>소요</th><th>한계</th></tr>"
+      +"<tr><td><b>A. 임시 완화</b></td><td>요청 횟수 제한, 비정상 조회 패턴 차단, 모니터링 강화</td><td>당일</td><td>소유자 검증 누락 자체는 남음. 느린 속도의 수집은 못 막음</td></tr>"
+      +"<tr><td><b>B. 근본 패치</b></td><td>모든 조회 API에 서버 측 소유자 검증 추가 + 회귀 테스트</td><td>약 2일</td><td>출시 일정과 겹침. 테스트 범위 확보 필요</td></tr>"
+      +"<tr><td><b>C. 앱 업데이트로 화면 숨김</b></td><td>앱에서 타인 내역이 보이지 않게 UI 수정</td><td>약 1일</td><td>서버 응답은 그대로라 직접 요청 시 여전히 조회됨</td></tr>"
+      +"</table></div>"},
+  question:"어떤 순서와 조합으로 대응하겠습니까?",
+  choices:[
+    {t:"임시 완화를 오늘 적용해 노출을 줄이고, 근본 패치를 병행해 출시 전 완료를 목표로 한다",
+     d:"완화로 시간을 벌고, 소유자 검증 패치와 회귀 테스트를 함께 진행한다.",
+     verdict:"best", delta:[9,-4,5],
+     result:"요청 제한과 모니터링이 당일 적용되어 대량 수집의 문턱이 높아졌고, 개발팀은 차분히 소유자 검증 패치와 테스트에 집중할 수 있었습니다. '막으면서 고치는' 병행 전략이 보안과 일정을 모두 지켰습니다.",
+     explain:"임시 완화와 근본 패치는 양자택일이 아닙니다. 완화 조치로 위험을 낮춰 시간을 벌고, 그 시간에 시큐어 코딩 원칙에 맞는 근본 수정을 완성하는 것이 표준적인 대응입니다(7.5.1). 단, 완화를 패치로 착각해 근본 수정을 잊지 않도록 티켓과 기한을 명시해야 합니다."},
+    {t:"근본 패치만 집중해 이틀 안에 끝내고, 그전까지는 현 상태를 유지한다",
+     d:"어차피 고칠 것이니 임시 조치는 중복 작업이라고 본다.",
+     verdict:"ok", delta:[5,-3,-2],
+     result:"패치는 제대로 완성됐지만, 이틀 동안 취약점이 완전히 열린 상태로 노출됐습니다. 다행히 악용은 없었으나, 그 기간의 위험은 전적으로 운에 맡긴 셈이었습니다.",
+     explain:"근본 패치가 정답인 것은 맞지만, 패치 완료까지의 노출 기간을 방치할 이유는 없습니다. 저렴한 완화 조치가 있다면 적용해 두는 것이 심층 방어의 기본입니다. '완벽한 패치'와 '지금의 위험 감소'를 함께 추구해야 합니다."},
+    {t:"앱 업데이트로 화면에서 숨기는 안(C)을 택해 빠르게 배포한다",
+     d:"사용자 눈에 보이지 않으면 문제도 사라진다고 본다.",
+     verdict:"bad", delta:[-11,3,-7],
+     result:"화면에서는 사라졌지만 서버는 여전히 다른 사용자의 거래 내역을 응답하고 있습니다. 제보자가 패치 확인 과정에서 이를 지적하면, 회사는 '고친 척했다'는 평가를 받게 됩니다.",
+     explain:"클라이언트 측 검증은 신뢰할 수 없습니다. 공격자는 앱 화면을 거치지 않고 서버에 직접 요청을 보낼 수 있기 때문입니다. 접근 제어는 반드시 서버에서 강제되어야 하며, 이는 입력 검증·권한 검증의 가장 기본 원칙입니다(7.3, 7.4).",
+     recovery:"회복 경로: 다음 단계의 릴리스 조율에서 서버 측 패치를 핫픽스로 분리해 배포하면, 잘못된 수정을 바로잡을 기회가 있습니다."},
+    {t:"임시 완화만 적용하고 근본 패치는 출시 이후 정기 업데이트로 미룬다",
+     d:"요청 제한이면 대량 수집은 막을 수 있으니 충분하다고 본다.",
+     verdict:"bad", delta:[-7,6,-5],
+     result:"일정은 지켰지만 소유자 검증 누락은 그대로 남았습니다. 속도를 늦춘 수집이나 소규모 표적 조회는 여전히 가능하고, '완화'를 '해결'로 보고한 기록은 나중에 책임 문제로 돌아옵니다.",
+     explain:"완화 조치는 위험을 낮출 뿐 제거하지 않습니다. 근본 패치를 미루려면 명시적인 위험 수용 결정과 기한, 책임자가 있어야 하며, 금융 정보 노출처럼 민감한 사안에서는 그 정당화가 어렵습니다.",
+     recovery:"회복 경로: 릴리스 단계에서 핫픽스 일정을 확정하고, 회고에서 완화 조치의 만료 기한을 제도로 만들면 같은 미루기가 반복되지 않습니다."}
+  ]
+},
+{
+  sec:"7.6 DevSecOps와 소프트웨어 공급망",
+  title:"5단계 — 릴리스 일정과의 충돌",
+  situation:[
+    "근본 패치는 목요일 저녁 완료 예정입니다. 그런데 금요일 v4.2 출시는 제휴 프로모션과 묶여 있어, 릴리스 매니저는 '패치를 v4.2에 합쳐서 한 번에 내자'고 제안합니다. 문제는 v4.2에 신규 기능이 대량으로 들어 있어, 패치와 기능이 한 배포에 섞이면 문제 발생 시 원인을 가려내기 어렵고 롤백도 전체를 되돌려야 한다는 점입니다.",
+    "사업팀은 프로모션 일정 변경이 어렵다고 하고, 개발팀은 핫픽스 분리 배포가 기술적으로 가능하다고 합니다. 파이프라인에는 자동 테스트와 단계적 배포(일부 사용자에게 먼저 배포) 기능이 갖춰져 있습니다."
+  ],
+  evidence:{kind:"릴리스 일정표", title:"이번 주 일정과 배포 옵션", time:"수요일 11:00",
+    html:"<div class='table-scroll'><table class='ev-table'><tr><th>일자</th><th>일정</th><th>비고</th></tr>"
+      +"<tr><td>수요일</td><td>임시 완화 적용 완료, 근본 패치 개발 중</td><td>모니터링 강화 상태</td></tr>"
+      +"<tr class='hl'><td>목요일 저녁</td><td>소유자 검증 패치 + 회귀 테스트 완료 예정</td><td>핫픽스 브랜치 분리 가능</td></tr>"
+      +"<tr><td>금요일</td><td>v4.2 기능 업데이트 + 제휴 프로모션 시작</td><td>일정 변경 시 제휴사 협의 필요</td></tr>"
+      +"<tr><td>배포 수단</td><td>자동 테스트, 단계적 배포, 서버 측 즉시 롤백 가능</td><td>앱 심사 없이 서버 배포로 패치 가능</td></tr>"
+      +"</table></div>"},
+  question:"패치와 기능 출시를 어떻게 조율하겠습니까?",
+  choices:[
+    {t:"패치를 핫픽스로 분리해 목요일에 먼저 단계적 배포하고, v4.2는 금요일 일정대로 낸다",
+     d:"보안 패치와 기능 출시를 분리해 각각 검증·롤백할 수 있게 한다.",
+     verdict:"best", delta:[8,-2,6],
+     result:"핫픽스는 목요일 저녁 일부 사용자에게 먼저 배포되어 이상 없음을 확인한 뒤 전체로 확대됐습니다. 금요일 v4.2와 프로모션도 일정대로 진행되어, 보안과 출시를 모두 지킨 사례가 됐습니다.",
+     explain:"보안 패치를 기능 릴리스와 분리하는 것은 DevSecOps의 핵심 실천입니다(7.6.1). 작은 단위의 배포는 검증과 롤백을 쉽게 만들고, 단계적 배포는 장애 범위를 제한합니다. 일정 충돌의 해법은 둘 중 하나를 포기하는 것이 아니라 배포 단위를 나누는 데 있습니다."},
+    {t:"릴리스 매니저 제안대로 패치를 v4.2에 합쳐 금요일에 한 번에 배포한다",
+     d:"배포 횟수를 줄이는 것이 운영 부담을 낮춘다고 본다.",
+     verdict:"ok", delta:[2,2,-3],
+     result:"배포는 한 번으로 끝났지만, 금요일 배포 후 일부 사용자에게서 조회 오류가 발생했을 때 패치 때문인지 신규 기능 때문인지 가려내는 데 시간이 걸렸습니다. 취약점 노출도 하루 더 길어졌습니다.",
+     explain:"패치와 기능을 한 배포에 섞으면 장애 원인 분석과 롤백이 어려워지고, 패치 시점도 기능 일정에 종속됩니다. 배포 횟수를 줄이는 이득보다 변경 단위를 작게 유지하는 이득이 큽니다."},
+    {t:"보안을 이유로 v4.2 출시와 프로모션을 무기한 연기하자고 요구한다",
+     d:"패치가 완전히 안정될 때까지 어떤 출시도 해서는 안 된다고 본다.",
+     verdict:"ok", delta:[5,-12,-4],
+     result:"보안은 확보됐지만 제휴 프로모션이 무산되어 사업 손실과 부서 간 갈등이 커졌습니다. 분리 배포라는 대안이 있었기에, 과도한 요구로 비춰져 보안팀의 협상력까지 약해졌습니다.",
+     explain:"보안 담당자의 역할은 '안 된다'가 아니라 '안전하게 되는 방법'을 제시하는 것입니다. 위험에 비례하지 않는 전면 중단은 조직이 보안 의견을 우회하게 만드는 역효과를 낳습니다. 대안과 함께 제시하는 조율이 지속 가능한 보안을 만듭니다."},
+    {t:"사업팀 요구대로 패치를 프로모션 종료 후로 미루고 v4.2를 먼저 낸다",
+     d:"프로모션 기간의 사용자 증가가 사업에 더 중요하다고 본다.",
+     verdict:"bad", delta:[-10,6,-8],
+     result:"프로모션으로 사용자가 몰리는 시기에 취약점이 열린 채로 방치됐습니다. 사용자 수가 늘수록 노출 규모도 커지고, 이 기간에 악용이 일어나면 '알면서도 미뤘다'는 사실이 가장 큰 문제가 됩니다.",
+     explain:"알려진 취약점의 패치를 사업 일정 뒤로 미루는 것은 위험 수용이며, 그 결정은 근거와 책임자를 명시한 채 경영 차원에서 내려져야 합니다. 특히 사용자 유입이 늘어나는 시점은 노출이 커지는 시기라 연기 사유가 아니라 오히려 앞당길 이유입니다.",
+     recovery:"회복 경로: 공개 대응 단계에서 투명한 안내와 신속한 후속 패치를 약속하고 실행하면, 잃은 신뢰를 일부 되찾을 수 있습니다."}
+  ]
+},
+{
+  sec:"7.2 메모리 안전 취약점 · 7.6.2 SCA와 SBOM",
+  title:"6단계 — 공급망 점검에서 또 하나의 발견",
+  situation:[
+    "핫픽스 준비와 병행해 소프트웨어 구성 요소 분석(SCA)을 돌렸더니, 앱에서 사용하는 이미지 처리 오픈소스 라이브러리에서 알려진 메모리 안전 취약점이 발견됐습니다. 비정상적인 이미지 파일을 처리할 때 앱이 비정상 종료될 수 있는 유형으로, 원격 코드 실행까지 이어진다는 보고는 없고, 사용자가 직접 악성 이미지를 열어야 한다는 전제가 붙습니다.",
+    "SBOM(소프트웨어 자재 명세서) 덕분에 어떤 버전이 어디에 쓰이는지는 바로 확인됐습니다. 업데이트된 라이브러리 버전은 나와 있지만, 교체하면 이미지 기능 전반의 회귀 테스트가 필요합니다. 팀의 여력은 한정되어 있습니다."
+  ],
+  evidence:{kind:"SCA 점검 결과", title:"오픈소스 구성 요소 분석 보고", time:"목요일 09:20",
+    html:"<dl class='kv'>"
+      +"<dt>구성 요소</dt><dd>이미지 처리 오픈소스 라이브러리 (SBOM으로 사용 위치·버전 확인 완료)</dd>"
+      +"<dt>취약점 유형</dt><dd>메모리 안전 문제 — 비정상 이미지 처리 시 앱 비정상 종료 가능</dd>"
+      +"<dt>악용 전제</dt><dd>사용자가 악성 이미지를 직접 열어야 함. 원격 자동 악용 경로는 확인되지 않음</dd>"
+      +"<dt>패치 상태</dt><dd>수정된 상위 버전 공개됨. 교체 시 이미지 기능 회귀 테스트 필요</dd>"
+      +"<dt>현재 우선순위</dt><dd>거래 내역 IDOR 패치가 최우선 진행 중</dd>"
+      +"</dl>"},
+  question:"이 라이브러리 취약점을 어떻게 처리하겠습니까?",
+  choices:[
+    {t:"IDOR 패치를 먼저 끝내고, 라이브러리 교체는 기한을 정해 다음 정기 업데이트에 포함시킨다",
+     d:"심각도와 악용 전제를 비교해 우선순위를 정하고, SBOM과 티켓에 기한·담당자를 명시한다.",
+     verdict:"best", delta:[7,-2,3],
+     result:"우선순위가 근거와 함께 정리되어 팀이 흔들리지 않았습니다. 라이브러리 교체는 2주 내 정기 업데이트로 확정되고, 그사이 비정상 이미지 업로드에 대한 서버 측 검증을 강화하는 완화 조치도 함께 걸렸습니다.",
+     explain:"모든 취약점을 동시에 고칠 수는 없으므로, 심각도·악용 가능성·노출 범위로 우선순위를 정하는 것이 취약점 관리의 본질입니다. SCA와 SBOM은 '무엇을 어디에 쓰는지'를 즉시 파악하게 해 이런 판단을 가능하게 합니다(7.6.2). 메모리 안전 취약점도 악용 전제에 따라 긴급도가 달라집니다(7.2)."},
+    {t:"발견된 김에 라이브러리 교체까지 이번 핫픽스에 모두 포함시킨다",
+     d:"한 번 배포할 때 전부 고치는 것이 효율적이라고 본다.",
+     verdict:"ok", delta:[4,-7,-1],
+     result:"핫픽스 범위가 커지면서 이미지 기능 회귀 테스트까지 필요해졌고, 정작 긴급한 IDOR 패치 배포가 하루 늦어졌습니다. 변경 단위가 커져 문제 발생 시 원인 분리도 어려워졌습니다.",
+     explain:"긴급 패치에 덜 긴급한 변경을 얹으면 긴급 패치 자체가 늦어지고 위험해집니다. 우선순위가 다른 변경은 배포 단위를 나누는 것이 원칙입니다. '한 번에 다 고치기'는 효율처럼 보이지만 실제로는 지연과 장애 위험을 키웁니다."},
+    {t:"악용 전제가 까다로우니 기록만 남기고 교체 계획은 세우지 않는다",
+     d:"사용자가 직접 열어야 하는 취약점은 사실상 위험이 없다고 본다.",
+     verdict:"bad", delta:[-7,3,-4],
+     result:"교체 기한 없는 기록은 잊히기 마련입니다. 몇 달 뒤 그 라이브러리 취약점의 악용 방법이 공개되면, 회사는 '알고도 방치한' 상태로 뒤늦게 대응해야 합니다.",
+     explain:"지금 악용이 어렵다는 것과 영원히 어렵다는 것은 다릅니다. 알려진 취약점은 시간이 지날수록 악용 기법이 성숙합니다. 기한과 담당자가 없는 보류는 사실상 방치이며, SBOM으로 파악한 정보도 조치로 이어져야 가치가 있습니다.",
+     recovery:"회복 경로: 회고 단계에서 취약점 처리 기한 정책(SLA)을 제도로 확정하면, 보류된 항목이 다시 관리 체계 안으로 들어옵니다."},
+    {t:"라이브러리 사용을 즉시 중단하고 이미지 기능을 비활성화한다",
+     d:"위험 요소를 원천 제거하는 것이 가장 안전하다고 본다.",
+     verdict:"ok", delta:[3,-9,-5],
+     result:"위험은 사라졌지만 프로필 이미지 등 핵심 기능이 예고 없이 중단되어 사용자 불만이 쏟아졌습니다. 악용 전제와 심각도에 비해 과도한 조치였습니다.",
+     explain:"기능 비활성화는 치명적이고 악용이 임박한 경우의 최후 수단입니다. 위험에 비례하는 대응이 중요하며, 비례를 잃은 조치는 사용자 신뢰와 조직의 보안 수용성을 함께 떨어뜨립니다."}
+  ]
+},
+{
+  sec:"7.1.1 발견·공개·패치 과정",
+  title:"7단계 — 제보자와의 공개 협의",
+  situation:[
+    "핫픽스가 전체 배포를 마쳤고, 모니터링에서도 이상 징후는 없습니다. 이제 제보자와 공개 일정을 협의할 차례입니다. 연구자는 패치 완료 후 자신의 블로그에 발견 경위와 취약점 개요를 공개하고 싶어 하며, 회사 보안 공지에 제보자로 이름을 올리는 것도 희망합니다.",
+    "커뮤니케이션팀은 '공개 자체를 하지 않는 편이 조용히 넘어간다'고 하고, 법무팀은 사용자 안내 의무가 있는 사안인지 검토 중입니다. 로그 분석 결과 실제 악용 흔적은 확인되지 않았습니다."
+  ],
+  evidence:{kind:"협의 메일 초안 검토", title:"공개 협의 쟁점 정리", time:"금요일 14:00",
+    html:"<dl class='kv'>"
+      +"<dt>패치 상태</dt><dd>서버 측 소유자 검증 패치 전체 배포 완료, 유사 API 포함</dd>"
+      +"<dt>악용 흔적</dt><dd>최근 90일 로그에서 대량 조회 등 악용 패턴 미확인</dd>"
+      +"<dt>연구자 희망</dt><dd>패치 후 블로그 공개, 보안 공지에 제보자 이름 게재</dd>"
+      +"<dt>내부 의견</dt><dd>커뮤니케이션팀: 비공개 선호 / 법무팀: 안내 의무 검토 중</dd>"
+      +"<dt>일반 관행</dt><dd>패치 후 일정 기간을 두고 취약점 개요와 조치 내용을 공개하는 책임 있는 공개</dd>"
+      +"</dl>"},
+  question:"공개와 제보자 소통을 어떻게 마무리하겠습니까?",
+  choices:[
+    {t:"패치 완료를 알리고, 공개 시점과 범위를 협의해 보안 공지에 제보자를 명시한다",
+     d:"취약점 개요·영향·조치 내용을 담은 공지를 내고, 연구자에게 감사를 표한다.",
+     verdict:"best", delta:[5,-1,9],
+     result:"연구자는 협의된 일정에 맞춰 글을 공개했고, 회사의 보안 공지도 함께 나갔습니다. 투명한 대응은 오히려 '보안을 진지하게 다루는 회사'라는 평가로 이어졌고, 이후 다른 연구자들의 제보도 늘었습니다.",
+     explain:"책임 있는 공개는 패치 후 취약점 정보를 적절한 범위에서 알리는 관행으로, 사용자 보호와 연구자 존중을 함께 이룹니다(7.1.1). 제보자 명시는 비용 없이 선의의 제보를 장려하는 가장 좋은 방법입니다. 숨기는 것보다 잘 알리는 것이 신뢰를 지킵니다."},
+    {t:"연구자에게 공개를 무기한 미뤄 달라고 요청하고, 회사는 아무 공지도 하지 않는다",
+     d:"조용히 넘어가는 것이 평판에 유리하다고 본다.",
+     verdict:"bad", delta:[-3,2,-10],
+     result:"연구자는 무기한 연기 요청을 사실상 공개 거부로 받아들였습니다. 결국 협의 없이 공개가 이뤄지면 회사는 대응 주도권을 잃고, '숨기려 했다'는 인상까지 남습니다.",
+     explain:"패치가 끝난 뒤의 무기한 비공개 요구는 책임 있는 공개의 취지에 어긋납니다. 공개 시점은 협의의 대상이지 일방적 거부의 대상이 아니며, 침묵은 정보 공백을 만들어 오히려 추측과 불신을 키웁니다.",
+     recovery:"회복 경로: 회고 단계에서 공개 정책을 문서화하고 다음 제보부터 일관되게 적용하면, 조직의 대응 원칙에 대한 신뢰를 다시 쌓을 수 있습니다."},
+    {t:"연구자 공개보다 먼저, 취약점 상세를 담은 공지를 오늘 즉시 낸다",
+     d:"회사가 먼저 알리는 것이 주도권을 잡는 길이라고 본다.",
+     verdict:"ok", delta:[1,-2,-4],
+     result:"공지는 빨랐지만 제보자와의 협의 없이 나간 탓에 연구자는 배신감을 느꼈습니다. 공지 내용도 급히 작성되어 영향 범위 설명이 부정확했고, 정정 공지가 필요했습니다.",
+     explain:"속도보다 정확성과 협의가 먼저입니다. 공개는 제보자와의 약속 위에서 이뤄져야 하며, 부정확한 공지는 정정 과정에서 더 큰 혼란을 만듭니다. 주도권은 먼저 말하는 것이 아니라 정확히 말하는 데서 옵니다."},
+    {t:"악용 흔적이 없으니 사용자 안내도, 제보자 회신도 없이 사건을 종결한다",
+     d:"피해가 없었으니 알릴 것도 없다고 본다.",
+     verdict:"bad", delta:[-4,3,-9],
+     result:"연구자는 패치 여부조차 알 수 없어 답답해했고, 내부 기록도 '조용히 종료'로 남아 조직 학습이 일어나지 않았습니다. 같은 유형의 취약점이 다시 나와도 막을 체계가 없습니다.",
+     explain:"악용 흔적이 없다는 것은 안내 범위를 판단하는 근거일 뿐, 소통과 기록을 생략할 이유는 아닙니다. 제보자에 대한 최종 회신과 내부 종결 기록은 취약점 생애주기의 마지막 단계이며, 이를 건너뛰면 다음 대응도 처음부터 다시 시작하게 됩니다.",
+     recovery:"회복 경로: 지금이라도 제보자에게 결과를 알리고 회고를 진행하면, 늦었지만 생애주기를 제대로 닫을 수 있습니다."}
+  ]
+},
+{
+  sec:"7.5 안전한 개발 활동 · 7.6 DevSecOps",
+  title:"8단계 — 회고와 재발 방지",
+  situation:[
+    "사건은 일단락됐습니다. 이제 회고 회의입니다. 근본 원인은 명확합니다. 조회 API를 만들 때 소유자 검증이 개발자 개인의 주의에 맡겨져 있었고, 코드 리뷰와 자동 테스트에서 '다른 사용자의 자원 접근' 케이스를 검사하지 않았습니다. 정적 분석(SAST)은 이런 논리 수준의 권한 누락을 잡아내기 어렵습니다.",
+    "경영진은 재발 방지 대책과 그 비용을 묻고 있습니다. 개발팀은 일정 압박 속에서 새 절차가 부담이 될까 걱정합니다."
+  ],
+  evidence:{kind:"회고 자료", title:"원인 분석 요약", time:"다음 주 월요일 10:00",
+    html:"<dl class='kv'>"
+      +"<dt>직접 원인</dt><dd>거래 내역 조회 API에 서버 측 소유자 검증 누락 (유사 API 1곳 추가 발견)</dd>"
+      +"<dt>과정 원인</dt><dd>코드 리뷰 체크리스트에 권한 검증 항목 없음, 타인 자원 접근 테스트 케이스 부재</dd>"
+      +"<dt>탐지 한계</dt><dd>SAST만으로는 논리 수준의 접근 제어 누락 탐지가 어려움</dd>"
+      +"<dt>잘된 점</dt><dd>제보 접수 채널 운영, 핫픽스 분리 배포, SBOM으로 구성 요소 즉시 파악</dd>"
+      +"<dt>남은 과제</dt><dd>라이브러리 교체 기한 관리, 취약점 처리 기한 정책 부재</dd>"
+      +"</dl>"},
+  question:"재발 방지 대책으로 무엇을 확정하겠습니까?",
+  choices:[
+    {t:"권한 검증을 공통 모듈로 강제하고, 타인 자원 접근을 검사하는 자동 테스트를 파이프라인에 넣는다",
+     d:"리뷰 체크리스트·SAST·DAST·SCA를 개발 파이프라인 단계마다 배치하고, 취약점 처리 기한 정책을 함께 확정한다.",
+     verdict:"best", delta:[10,-4,7],
+     result:"소유자 검증이 공통 모듈로 들어가 새 API를 만들 때 자동으로 적용되게 됐고, '다른 사용자의 자원 조회가 거부되는지'를 검사하는 테스트가 배포 파이프라인의 필수 관문이 됐습니다. 개인의 주의가 아닌 시스템이 막는 구조가 완성됐습니다.",
+     explain:"안전한 개발의 핵심은 개인의 조심이 아니라 과정과 자동화에 보안을 심는 것입니다(7.5, 7.6.1). 코드 리뷰, 정적·동적 분석, 침투 테스트는 각각 잡는 취약점 유형이 다르므로 겹쳐 배치해야 하고, 접근 제어 같은 논리 취약점은 전용 테스트 케이스로 검증해야 합니다."},
+    {t:"개발자 대상 보안 교육을 실시하고 시큐어 코딩 가이드를 배포한다",
+     d:"사람이 알아야 실수를 줄일 수 있으니 교육부터 한다.",
+     verdict:"ok", delta:[4,-2,2],
+     result:"인식은 높아졌지만, 바쁜 일정 속에서 교육 내용은 서서히 잊혔습니다. 검증 누락을 시스템이 막아주지 않는 한, 같은 실수는 다른 개발자의 손에서 반복될 수 있습니다.",
+     explain:"교육과 가이드는 필요하지만 충분하지 않습니다. 사람은 실수하므로, 실수가 배포까지 닿지 않도록 자동 테스트와 공통 모듈 같은 기술적 장치가 함께 있어야 합니다. 교육은 장치와 짝을 이룰 때 효과가 지속됩니다."},
+    {t:"담당 개발자에게 책임을 묻고, 재발 시 인사 조치하겠다고 공지한다",
+     d:"긴장감을 주면 실수가 줄어든다고 본다.",
+     verdict:"bad", delta:[-6,1,-8],
+     result:"개발팀은 위축되어 취약점이나 실수를 스스로 드러내지 않게 됐습니다. 문제를 숨기는 문화가 자리 잡으면, 다음 취약점은 내부가 아니라 외부 공개로 먼저 알려지게 됩니다.",
+     explain:"처벌 중심의 문화는 보고를 막아 조직을 더 위험하게 만듭니다. 취약점은 과정의 빈틈에서 생기므로, 책임 추궁보다 과정 개선이 재발을 막습니다. 심리적 안전감이 있어야 제보와 내부 신고가 살아납니다.",
+     recovery:"회복 경로: 회고의 초점을 개인이 아닌 과정으로 되돌리고, 개선 대책을 시스템 장치로 확정하면 문화와 보안을 함께 회복할 수 있습니다."},
+    {t:"이번 사건은 잘 마무리됐으니, 별도 대책 없이 일상 업무로 복귀한다",
+     d:"패치도 공개도 끝났으니 더 할 일이 없다고 본다.",
+     verdict:"bad", delta:[-8,4,-6],
+     result:"몇 달 뒤 새 조회 기능에서 같은 유형의 검증 누락이 다시 발견됐습니다. 사건을 겪고도 배우지 않은 조직은 같은 수업료를 반복해서 냅니다.",
+     explain:"취약점 대응의 마지막 단계는 재발 방지이며, 이를 생략하면 대응 전체가 임시방편에 그칩니다. 회고에서 도출한 개선을 파이프라인과 정책으로 고정해야 사건이 자산이 됩니다.",
+     recovery:"회복 경로: 늦었더라도 지금 회고를 열고 자동 테스트와 처리 기한 정책을 확정하면, 다음 사건의 규모를 줄일 수 있습니다."}
+  ]
+}
+];
+var MAP_ROWS = [
+  ["7.1 취약점의 생애주기","1·2·7단계","제보 접수와 재현, CVSS 심각도 평가, 책임 있는 공개 협의"],
+  ["7.2 메모리 안전 취약점","6단계","이미지 라이브러리의 메모리 안전 문제와 악용 전제에 따른 우선순위"],
+  ["7.3 입력 검증 취약점","3·4단계","식별자 입력에 대한 서버 측 검증, 클라이언트 검증의 한계"],
+  ["7.4 인증·세션·접근 제어 취약점","1·3단계","권한 검증 누락(IDOR)의 개념과 유사 API 전수 점검"],
+  ["7.5 안전한 개발 활동","4·8단계","임시 완화와 근본 패치, 코드 리뷰·SAST·DAST·자동 테스트"],
+  ["7.6 DevSecOps와 소프트웨어 공급망","5·6·8단계","핫픽스 분리 배포와 단계적 배포, SCA·SBOM, 파이프라인 보안 관문"]
+];
+var LESSONS = [
+  "접수 확인 회신은 가장 저렴하고 효과적인 신뢰 장치다. 검증과 소통은 순서가 아니라 병렬로 간다.",
+  "심각도는 CVSS 지표의 근거로 말한다. 과소평가도, 인플레이션도 우선순위 체계의 신뢰를 무너뜨린다.",
+  "한 곳의 취약점은 반복되는 개발 패턴의 신호다. 동종 취약점을 전수 점검해야 두 번째 위기를 막는다.",
+  "임시 완화로 시간을 벌고 근본 패치로 닫는다. 클라이언트 측 숨김은 패치가 아니다 — 접근 제어는 서버에서 강제한다.",
+  "일정 충돌의 해법은 포기가 아니라 배포 단위 분리다. 핫픽스와 기능 출시를 나누면 둘 다 지킬 수 있다.",
+  "우선순위는 심각도와 악용 전제로 정하고, 보류에는 기한과 담당자를 붙인다. 기한 없는 보류는 방치다.",
+  "책임 있는 공개는 숨기는 것이 아니라 협의해 알리는 것이다. 제보자 존중이 다음 제보를 부른다.",
+  "재발 방지는 개인의 주의가 아니라 공통 모듈·자동 테스트·파이프라인 관문 같은 시스템 장치로 완성된다."
+];
+</script>
+<script>
+"use strict";
+/* ============ 엔진 ============ */
+var KEY = "syssec-ch7-sim-v1";
+var PERM = [[0,1,2,3],[1,0,3,2],[2,3,0,1],[3,1,0,2],[1,3,2,0],[2,0,3,1],[3,2,1,0],[1,2,0,3]];
+var INIT = {sec:65, sch:80, tru:75};
+var state = null;
+var $ = function(id){ return document.getElementById(id); };
+function clamp(v){ return Math.max(0, Math.min(100, v)); }
+function freshState(){ return {step:0, gauges:{sec:INIT.sec,sch:INIT.sch,tru:INIT.tru}, answers:[], started:false, finished:false}; }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(!raw) return null;
+    var s = JSON.parse(raw);
+    if(!s || typeof s.step!=="number" || !s.gauges || !Array.isArray(s.answers)) return null;
+    return s;
+  }catch(e){ return null; }
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function renderGauges(){
+  var map = [["sec","fill-sec","val-sec"],["sch","fill-sch","val-sch"],["tru","fill-tru","val-tru"]];
+  map.forEach(function(m){
+    var v = clamp(state.gauges[m[0]]);
+    var fill = $(m[1]);
+    fill.style.width = v + "%";
+    fill.classList.toggle("low", v < 35);
+    $(m[2]).textContent = v;
+  });
+}
+function renderDots(){
+  var html = "";
+  for(var i=0;i<STEPS.length;i++){
+    var cls = i < state.answers.length ? "done" : (i === state.step && !state.finished ? "now" : "");
+    html += "<i class='"+cls+"'></i>";
+  }
+  $("stepDots").innerHTML = html;
+}
+function verdictLabel(v){
+  if(v==="best") return "<span class='tag tag-green'>최선의 판단</span>";
+  if(v==="ok") return "<span class='tag tag-amber'>아쉬운 판단</span>";
+  return "<span class='tag tag-red'>위험한 판단</span>";
+}
+function deltaChips(d){
+  var names = ["제품 보안","출시 일정","사용자 신뢰"];
+  var html = "<div class='delta-row'>";
+  for(var i=0;i<3;i++){
+    var v = d[i];
+    var cls = v>0 ? "up" : (v<0 ? "down" : "flat");
+    var txt = v>0 ? "+"+v : (v<0 ? String(v) : "변화 없음");
+    html += "<span class='delta-chip'>"+names[i]+" <span class='"+cls+"'>"+txt+"</span></span>";
+  }
+  return html + "</div>";
+}
+function renderStep(){
+  var i = state.step;
+  var st = STEPS[i];
+  $("stageArea").classList.remove("hidden");
+  $("debrief").classList.add("hidden");
+  $("progressLabel").textContent = (i+1) + " / " + STEPS.length + " 단계";
+  $("progressFill").style.width = ((i+1)/STEPS.length*100) + "%";
+  renderDots(); renderGauges();
+  var answered = state.answers[i] !== undefined && state.answers[i] !== null;
+  var html = "<span class='sec-tag'>"+esc(st.sec)+"</span>";
+  html += "<h2>"+esc(st.title)+"</h2>";
+  st.situation.forEach(function(p){ html += "<p>"+esc(p)+"</p>"; });
+  html += "<div class='evidence'><div class='ev-head'><span class='ev-kind'>증거</span><span>"+esc(st.evidence.kind)+" · "+esc(st.evidence.title)+"</span><span class='ev-time'>"+esc(st.evidence.time)+"</span></div>"
+        + "<div class='ev-body'>"+st.evidence.html+"</div></div>";
+  html += "<p class='q-text'>"+esc(st.question)+"</p>";
+  html += "<div class='choices' role='group' aria-label='선택지'>";
+  PERM[i].forEach(function(idx, pos){
+    var c = st.choices[idx];
+    var cls = "choice";
+    if(answered){
+      if(idx === state.answers[i]) cls += " picked-" + c.verdict;
+      else if(c.verdict === "best") cls += " reveal-best";
+    }
+    html += "<button type='button' class='"+cls+"' data-choice='"+idx+"' "+(answered?"disabled":"")+">"
+          + "<span class='key'>"+(pos+1)+"</span><span class='c-body'><span class='c-title'>"+esc(c.t)+"</span>"
+          + "<span class='c-desc'>"+esc(c.d)+"</span></span></button>";
+  });
+  html += "</div>";
+  if(!answered) html += "<p class='kbd-hint'>선택지를 누르거나 키보드 <kbd>1</kbd>~<kbd>"+st.choices.length+"</kbd> 키를 눌러 답할 수 있습니다.</p>";
+  if(answered){
+    var c = st.choices[state.answers[i]];
+    html += "<div class='feedback "+c.verdict+"' id='feedbackBox'>"
+          + "<div class='fb-head'>"+verdictLabel(c.verdict)+"<span>선택의 결과</span></div>"
+          + "<p>"+esc(c.result)+"</p>"
+          + deltaChips(c.delta)
+          + "<p><b>해설.</b> "+esc(c.explain)+"</p>"
+          + (c.recovery ? "<div class='recovery'><b>회복 기회.</b> "+esc(c.recovery)+"</div>" : "")
+          + "<div class='next-row'><button type='button' class='btn btn-slate' id='nextBtn'>"
+          + (i === STEPS.length-1 ? "디브리핑 보기 →" : "다음 단계로 →") + "</button></div></div>";
+  }
+  $("stepCard").innerHTML = html;
+  var btns = $("stepCard").querySelectorAll(".choice");
+  btns.forEach(function(b){
+    b.addEventListener("click", function(){ choose(parseInt(b.getAttribute("data-choice"),10)); });
+  });
+  var nb = $("nextBtn");
+  if(nb) nb.addEventListener("click", nextStep);
+  save();
+}
+function choose(idx){
+  var i = state.step;
+  if(state.answers[i] !== undefined && state.answers[i] !== null) return;
+  var c = STEPS[i].choices[idx];
+  state.answers[i] = idx;
+  state.gauges.sec = clamp(state.gauges.sec + c.delta[0]);
+  state.gauges.sch = clamp(state.gauges.sch + c.delta[1]);
+  state.gauges.tru = clamp(state.gauges.tru + c.delta[2]);
+  renderStep();
+  var fb = $("feedbackBox");
+  if(fb) fb.scrollIntoView({behavior:"smooth", block:"nearest"});
+  var nb = $("nextBtn");
+  if(nb) nb.focus({preventScroll:true});
+}
+function nextStep(){
+  if(state.step >= STEPS.length-1){
+    state.finished = true; save(); renderDebrief();
+    $("debrief").scrollIntoView({behavior:"smooth", block:"start"});
+  }else{
+    state.step += 1; save(); renderStep();
+    $("stageArea").scrollIntoView({behavior:"smooth", block:"start"});
+  }
+}
+function gradeOf(){
+  var avg = (state.gauges.sec + state.gauges.sch + state.gauges.tru) / 3;
+  var best = 0;
+  state.answers.forEach(function(a,i){ if(STEPS[i].choices[a].verdict==="best") best++; });
+  var score = avg*0.7 + (best/STEPS.length*100)*0.3;
+  if(score >= 85) return {letter:"S", cls:"", title:"신뢰받는 제품 보안 담당자", desc:"심각도 평가부터 공개 협의까지 근거 있는 판단으로 보안·일정·신뢰를 함께 지켰습니다. 제보자는 물론 개발팀과 사업팀까지 납득시키는 조율이 돋보입니다."};
+  if(score >= 72) return {letter:"A", cls:"", title:"든든한 제품 보안 담당자", desc:"핵심 판단이 대부분 옳았고, 아쉬운 선택에서도 회복 경로를 잘 활용했습니다. 몇몇 지점의 근거를 더 다지면 완성도가 높아집니다."};
+  if(score >= 58) return {letter:"B", cls:"g-b", title:"성장 중인 제품 보안 담당자", desc:"방향은 맞았지만 일정 압박이나 과잉·과소 대응에서 게이지를 잃었습니다. 디브리핑의 복기를 보며 어느 판단에서 흔들렸는지 확인해 보세요."};
+  if(score >= 44) return {letter:"C", cls:"g-c", title:"위기를 키운 제품 보안 담당자", desc:"취약점 대응의 주도권을 여러 번 놓쳤습니다. 접수·평가·패치·공개의 순서를 다시 익히고, 특히 미루는 선택의 대가를 복기해 보세요."};
+  return {letter:"D", cls:"g-d", title:"다시 훈련이 필요한 제품 보안 담당자", desc:"보안·일정·신뢰가 모두 크게 흔들렸습니다. 괜찮습니다 — 이 시뮬레이션은 실패해도 되는 훈련장입니다. 해설을 읽고 처음부터 다시 도전해 보세요."};
+}
+function renderDebrief(){
+  $("stageArea").classList.add("hidden");
+  var g = gradeOf();
+  var best = 0, ok = 0, bad = 0;
+  state.answers.forEach(function(a,i){
+    var v = STEPS[i].choices[a].verdict;
+    if(v==="best") best++; else if(v==="ok") ok++; else bad++;
+  });
+  var html = "<span class='sec-tag'>디브리핑</span>";
+  html += "<div class='grade-hero'><div class='grade-letter "+g.cls+"'>"+g.letter+"</div>"
+        + "<div class='grade-title'>"+esc(g.title)+"</div><p style='color:var(--muted);max-width:640px;margin:0 auto'>"+esc(g.desc)+"</p></div>";
+  html += "<div class='final-gauges'>"
+        + "<div class='fg-box'><div class='fg-v'>"+state.gauges.sec+"</div><div class='fg-l'>제품 보안</div></div>"
+        + "<div class='fg-box'><div class='fg-v'>"+state.gauges.sch+"</div><div class='fg-l'>출시 일정</div></div>"
+        + "<div class='fg-box'><div class='fg-v'>"+state.gauges.tru+"</div><div class='fg-l'>사용자 신뢰</div></div>"
+        + "<div class='fg-box'><div class='fg-v'>"+best+" / "+STEPS.length+"</div><div class='fg-l'>최선의 판단 (아쉬움 "+ok+" · 위험 "+bad+")</div></div>"
+        + "</div>";
+  html += "<h3>단계별 복기</h3>";
+  STEPS.forEach(function(st,i){
+    var c = st.choices[state.answers[i]];
+    html += "<div class='review-item'><div class='rv-head'><span>"+esc(st.title)+"</span>"+verdictLabel(c.verdict)+"</div>"
+          + "<p><b>내 선택:</b> "+esc(c.t)+"</p><p>"+esc(c.explain)+"</p></div>";
+  });
+  html += "<h3>교과서 절과의 대응표</h3><div class='table-scroll'><table class='map-table'><tr><th>절</th><th>단계</th><th>다룬 내용</th></tr>";
+  MAP_ROWS.forEach(function(r){ html += "<tr><td><b>"+esc(r[0])+"</b></td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td></tr>"; });
+  html += "</table></div>";
+  html += "<h3>핵심 교훈</h3><ul class='lesson-list'>";
+  LESSONS.forEach(function(l){ html += "<li>"+esc(l)+"</li>"; });
+  html += "</ul>";
+  html += "<div class='callout callout-green'><b class='t'>다음 도전 과제</b>다른 선택을 골라 게이지의 변화를 비교해 보세요. 특히 5단계에서 핫픽스 분리와 일정 연기 중 무엇이 조직의 신뢰를 더 지키는지, 2단계의 심각도 평가가 이후 모든 단계의 근거가 되는 과정을 관찰하면 좋습니다.</div>";
+  html += "<div class='start-row'><button type='button' class='btn btn-primary' id='retryBtn'>처음부터 다시 하기</button>"
+        + "<button type='button' class='btn btn-ghost' id='reviewBtn'>브리핑 다시 보기</button></div>";
+  var d = $("debrief");
+  d.innerHTML = html;
+  d.classList.remove("hidden");
+  renderGauges();
+  $("retryBtn").addEventListener("click", resetAll);
+  $("reviewBtn").addEventListener("click", function(){ $("briefing").scrollIntoView({behavior:"smooth"}); });
+}
+function resetAll(){
+  state = freshState();
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  $("debrief").classList.add("hidden");
+  $("stageArea").classList.add("hidden");
+  $("startBtn").textContent = "시뮬레이션 시작하기";
+  $("savedNote").textContent = "";
+  renderGauges();
+  $("briefing").scrollIntoView({behavior:"smooth", block:"start"});
+}
+function start(){
+  if(!state.started){ state.started = true; }
+  if(state.finished){ renderDebrief(); $("debrief").scrollIntoView({behavior:"smooth"}); return; }
+  renderStep();
+  $("stageArea").scrollIntoView({behavior:"smooth", block:"start"});
+}
+/* 초기화 */
+state = load() || freshState();
+renderGauges();
+if(state.started && !state.finished && state.answers.length > 0){
+  $("startBtn").textContent = "이어서 하기 (" + (state.step+1) + "단계부터)";
+  $("savedNote").textContent = "이전 진행 상황이 저장되어 있습니다. 초기화 버튼으로 처음부터 시작할 수 있습니다.";
+}else if(state.finished){
+  $("startBtn").textContent = "디브리핑 다시 보기";
+  $("savedNote").textContent = "완료한 시뮬레이션 결과가 저장되어 있습니다.";
+}
+$("startBtn").addEventListener("click", start);
+$("resetBtn").addEventListener("click", function(){
+  if(confirm("진행 상황을 초기화하고 처음부터 다시 시작하시겠습니까?")) resetAll();
+});
+document.addEventListener("keydown", function(e){
+  if($("stageArea").classList.contains("hidden")) return;
+  if(state.finished) return;
+  var i = state.step;
+  if(state.answers[i] !== undefined && state.answers[i] !== null){
+    if(e.key === "Enter" && document.activeElement && document.activeElement.id !== "nextBtn"){
+      var nb = $("nextBtn"); if(nb){ e.preventDefault(); nb.click(); }
+    }
+    return;
+  }
+  var n = parseInt(e.key, 10);
+  if(n >= 1 && n <= STEPS[i].choices.length) choose(PERM[i][n-1]);
+});
+</script>
+</body>
+</html>

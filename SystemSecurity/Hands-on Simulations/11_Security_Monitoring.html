@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제11장 실전 시뮬레이션 — SOC 야간 관제, 경보 폭주 속 진짜 침해 찾기</title>
+<style>
+:root{
+  --slate:#1c2430; --slate2:#283444; --emerald:#0e7c66; --emerald-d:#0a5f4f;
+  --amber:#d97706; --amber-bg:#fef6e7; --sky:#2563eb; --rose:#c0392b; --violet:#6d4fc2;
+  --bg:#eef1f5; --card:#ffffff; --ink:#1c2430; --muted:#5b6b7d; --line:#d8e0e8;
+  --ok-bg:#e8f6f1; --bad-bg:#fdecea; --mid-bg:#fef6e7; --radius:14px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;font-size:16px}
+.wrap{max-width:920px;margin:0 auto;padding:0 14px 56px}
+header.top{background:linear-gradient(135deg,var(--slate) 0%,var(--slate2) 70%,#14532d 130%);color:#fff;padding:26px 0 22px;margin-bottom:18px}
+header.top .wrap{padding-bottom:0}
+.badge{display:inline-block;background:var(--amber);color:#fff;font-weight:700;font-size:.82rem;padding:3px 12px;border-radius:999px;letter-spacing:.04em}
+.badge.ch{background:var(--emerald);margin-left:6px}
+h1{font-size:1.55rem;line-height:1.35;margin:12px 0 6px;word-break:keep-all}
+.sub{color:#c4d2e0;margin:0;font-size:.95rem;word-break:keep-all}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px;box-shadow:0 1px 4px rgba(28,36,48,.06)}
+.card h2{font-size:1.18rem;margin:0 0 10px;word-break:keep-all}
+.card h3{font-size:1.02rem;margin:18px 0 8px}
+p{margin:0 0 10px;word-break:keep-all}
+ul{margin:0 0 10px;padding-left:1.25em}
+li{margin-bottom:4px;word-break:keep-all}
+.small{font-size:.88rem;color:var(--muted)}
+.fictional{background:var(--amber-bg);border:1px solid #f0d9a8;border-left:5px solid var(--amber);border-radius:8px;padding:10px 14px;font-size:.92rem;margin-bottom:14px}
+.role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.role{background:#f4f7fa;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.role b{display:block;color:var(--emerald-d);margin-bottom:2px}
+.role span{font-size:.92rem;color:var(--muted)}
+/* gauges */
+.gauges{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px 10px;margin-bottom:16px;box-shadow:0 2px 8px rgba(28,36,48,.08)}
+.gauges .g-title{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;font-weight:700;color:var(--muted);margin-bottom:8px;flex-wrap:wrap;gap:6px}
+.g-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.gauge label{display:flex;justify-content:space-between;font-size:.85rem;font-weight:700;margin-bottom:3px;gap:4px}
+.gauge label output{font-variant-numeric:tabular-nums}
+.bar{height:12px;background:#e3e9f0;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .6s ease,background .6s ease;width:70%}
+.g-acc i{background:var(--emerald)} .g-spd i{background:var(--sky)} .g-trust i{background:var(--amber)}
+.bar i.low{background:var(--rose)!important}
+.g-note{font-size:.78rem;color:var(--muted);margin:6px 0 0}
+.progress{height:8px;background:#e3e9f0;border-radius:999px;overflow:hidden;margin:4px 0 14px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--emerald),#14a085);transition:width .5s ease;width:0}
+.stage-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.stage-no{background:var(--slate);color:#fff;font-weight:700;font-size:.82rem;padding:3px 11px;border-radius:999px}
+.sec-tag{background:var(--ok-bg);color:var(--emerald-d);border:1px solid #bfe3d8;font-weight:700;font-size:.82rem;padding:3px 11px;border-radius:999px}
+.clock{background:#eef3fb;color:var(--sky);border:1px solid #c9dbf7;font-weight:700;font-size:.82rem;padding:3px 11px;border-radius:999px}
+.evidence{background:#141b25;color:#d7e3ef;border-radius:10px;padding:14px 16px;margin:14px 0;font-size:.9rem}
+.evidence .ev-title{color:#f5b84c;font-weight:700;font-size:.85rem;letter-spacing:.03em;margin-bottom:8px}
+.evidence .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.evidence table{border-collapse:collapse;width:100%;min-width:520px;font-size:.86rem}
+.evidence th{text-align:left;color:#8fb8dd;border-bottom:1px solid #33455c;padding:5px 8px;white-space:nowrap}
+.evidence td{border-bottom:1px solid #26344a;padding:5px 8px;vertical-align:top;word-break:keep-all}
+.evidence .mono{font-family:Consolas,"Courier New",monospace;font-size:.84rem;white-space:pre-wrap;word-break:break-all;line-height:1.55;margin:0}
+.sev-c{color:#ff8a7a;font-weight:700}.sev-h{color:#f5b84c;font-weight:700}.sev-m{color:#9fd8c9}.sev-l{color:#9db4c9}
+.alert-note{background:var(--bad-bg);border:1px solid #f3c1bb;border-left:5px solid var(--rose);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:.94rem}
+.choices{display:grid;gap:10px;margin-top:16px}
+.choice{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;min-height:56px;padding:14px 16px;background:#fff;border:2px solid var(--line);border-radius:12px;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.choice:hover:not(:disabled){border-color:var(--emerald);background:#f4fbf8}
+.choice:focus-visible,.btn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.choice .num{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:var(--slate);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:.9rem;margin-top:1px}
+.choice .txt{word-break:keep-all}
+.choice:disabled{cursor:default;opacity:.75}
+.choice.picked-best{border-color:var(--emerald);background:var(--ok-bg);opacity:1}
+.choice.picked-ok{border-color:var(--amber);background:var(--mid-bg);opacity:1}
+.choice.picked-bad{border-color:var(--rose);background:var(--bad-bg);opacity:1}
+.feedback{border-radius:12px;padding:16px;margin-top:16px;border:1px solid}
+.feedback.best{background:var(--ok-bg);border-color:#a9dccb}
+.feedback.ok{background:var(--mid-bg);border-color:#f0d9a8}
+.feedback.bad{background:var(--bad-bg);border-color:#f3c1bb}
+.feedback h3{margin:0 0 6px;font-size:1.05rem}
+.feedback .delta{font-weight:700;font-size:.9rem;margin:8px 0 0}
+.feedback .why{border-top:1px dashed rgba(28,36,48,.25);margin-top:10px;padding-top:10px;font-size:.95rem}
+.btn{display:inline-block;min-height:50px;padding:12px 24px;border:none;border-radius:12px;background:var(--emerald);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--emerald-d)}
+.btn.amber{background:var(--amber)} .btn.amber:hover{background:#b45309}
+.btn.ghost{background:#fff;color:var(--slate);border:2px solid var(--line)}
+.btn.ghost:hover{border-color:var(--slate)}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+table.plain{border-collapse:collapse;width:100%;font-size:.92rem}
+table.plain th{background:var(--slate);color:#fff;text-align:left;padding:8px 10px;white-space:nowrap}
+table.plain td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top;word-break:keep-all}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.grade-box{text-align:center;padding:8px 0 4px}
+.grade{font-size:4.2rem;font-weight:900;line-height:1;color:var(--emerald)}
+.grade.mid{color:var(--amber)} .grade.low{color:var(--rose)}
+.score-line{font-size:1.05rem;font-weight:700;margin-top:6px}
+.verdict-best{color:var(--emerald-d);font-weight:700}.verdict-ok{color:var(--amber);font-weight:700}.verdict-bad{color:var(--rose);font-weight:700}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:.85rem;text-align:center;padding:10px 0 0}
+kbd{background:#e8edf3;border:1px solid #c3cedb;border-bottom-width:2px;border-radius:5px;padding:0 6px;font-family:inherit;font-size:.85em}
+@media (max-width:560px){
+  h1{font-size:1.28rem}
+  .card{padding:16px 14px}
+  .g-grid{gap:8px}
+  .gauge label{font-size:.76rem;flex-direction:column;gap:0}
+  .evidence{padding:12px}
+  .btn{width:100%}
+  .btn-row .btn{flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <span class="badge">실전 시뮬레이션</span><span class="badge ch">제11장 보안 모니터링·로그·취약점 관리</span>
+    <h1>SOC 야간 관제 — 경보 폭주 속 진짜 침해 찾기</h1>
+    <p class="sub">쏟아지는 경보 1,284건, 그 안에 섞인 진짜 침해 하나. 로그 상관분석부터 패치 예외 승인까지, 야간 근무 한 번을 끝까지 책임져 보세요.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 게이지 -->
+  <div class="gauges" id="gauges" aria-live="polite">
+    <div class="g-title"><span id="g-status">브리핑</span><span>게이지는 높을수록 좋습니다</span></div>
+    <div class="g-grid">
+      <div class="gauge g-acc"><label>탐지 정확도 <output id="v-acc">70</output></label><div class="bar"><i id="b-acc"></i></div></div>
+      <div class="gauge g-spd"><label>대응 속도·연속성 <output id="v-spd">70</output></label><div class="bar"><i id="b-spd"></i></div></div>
+      <div class="gauge g-trust"><label>피로 관리·신뢰 <output id="v-trust">70</output></label><div class="bar"><i id="b-trust"></i></div></div>
+    </div>
+    <p class="g-note">탐지 정확도 = 진짜 침해를 가려내는 힘 · 대응 속도·연속성 = 놓치지 않고 이어 가는 처리 흐름 · 피로 관리·신뢰 = 경보 피로를 다스려 팀과 경영진의 신뢰를 지키는 정도</p>
+  </div>
+
+  <!-- ① 브리핑 -->
+  <section class="card" id="briefing">
+    <h2>브리핑 — 오늘 밤, 당신이 관제 분석가입니다</h2>
+    <div class="fictional"><strong>가상 사례 안내:</strong> 이 시뮬레이션의 회사·인물·IP 주소·로그는 모두 학습을 위해 만든 가상의 내용이며, 실제 기업이나 사건과 무관합니다. 모든 판단은 방어 목적의 탐지·대응 관점에서만 다룹니다.</div>
+    <p>가상의 중견 물류회사 <strong>한빛물류</strong>의 보안 운영 센터(SOC). 밤 10시, 주간 근무조와 교대를 마친 직후 SIEM 화면이 붉게 물듭니다. 지난 30분 사이 쌓인 경보가 <strong>1,284건</strong>입니다. 대부분은 평소에도 반복되는 잡음이지만, 인수인계 메모에는 이런 문장이 남아 있습니다.</p>
+    <p style="background:#f4f7fa;border-left:5px solid var(--emerald);padding:10px 14px;border-radius:8px">“최근 며칠, 정산 서버 쪽에서 설명이 안 되는 로그인 실패가 조금씩 늘고 있어요. 오늘 밤은 특히 주의해 주세요.”</p>
+    <div class="role-grid">
+      <div class="role"><b>당신의 역할</b><span>SOC 야간 관제 분석가. 경보 분류부터 에스컬레이션, 취약점 패치 판단까지 1차 결정을 내립니다.</span></div>
+      <div class="role"><b>함께하는 사람들</b><span>야간 당직 팀장(승인 권한), 시스템 운영 담당, 정산 업무 담당자. 필요하면 깨울 수 있지만, 잦은 호출은 신뢰를 갉아먹습니다.</span></div>
+      <div class="role"><b>오늘 밤의 목표</b><span>진짜 침해를 놓치지 않으면서, 오탐에 지쳐 무너지지 않고, 아침 인수인계까지 기록을 남기는 것입니다.</span></div>
+    </div>
+    <h3>진행 방법</h3>
+    <ul>
+      <li>총 <strong>8단계</strong>의 상황이 이어집니다. 각 단계의 증거 카드(SIEM 경보 목록, 로그 발췌, 취약점 스캔 결과 등)를 읽고 선택지 중 하나를 고르세요.</li>
+      <li>선택 즉시 결과와 해설이 나오고, 위의 게이지 3종이 움직입니다. 잘못 고르면 상황이 악화될 수 있지만, 이후 단계에서 회복할 기회도 있습니다.</li>
+      <li>키보드 <kbd>1</kbd>~<kbd>4</kbd> 키로도 선택할 수 있습니다. 진행 상황은 이 브라우저에 자동 저장되어 새로고침해도 이어집니다.</li>
+    </ul>
+    <div class="btn-row">
+      <button class="btn" id="btn-start">야간 근무 시작하기</button>
+      <button class="btn ghost hidden" id="btn-resume">이어서 하기</button>
+      <button class="btn ghost" id="btn-reset-top">처음부터 초기화</button>
+    </div>
+    <p class="small" id="save-note" style="margin-top:10px"></p>
+  </section>
+
+  <!-- ② 단계 -->
+  <section class="card hidden" id="stage-card">
+    <div class="progress" aria-hidden="true"><i id="prog-bar"></i></div>
+    <div class="stage-head">
+      <span class="stage-no" id="stage-no"></span>
+      <span class="clock" id="stage-clock"></span>
+      <span class="sec-tag" id="stage-sec"></span>
+    </div>
+    <h2 id="stage-title"></h2>
+    <div id="stage-body"></div>
+    <div class="choices" id="choices" role="group" aria-label="선택지"></div>
+    <div id="feedback-slot"></div>
+  </section>
+
+  <!-- ④ 디브리핑 -->
+  <section class="card hidden" id="debrief">
+    <h2>디브리핑 — 야간 근무를 마치며</h2>
+    <div class="grade-box">
+      <div class="grade" id="grade">-</div>
+      <div class="score-line" id="score-line"></div>
+      <p class="small" id="grade-desc"></p>
+    </div>
+    <h3>오늘 밤 복기</h3>
+    <div class="scroll-x"><table class="plain" id="review-table">
+      <thead><tr><th>단계</th><th>상황</th><th>내 선택</th><th>판정</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <h3>단계와 교재 절(節) 대응표</h3>
+    <div class="scroll-x"><table class="plain">
+      <thead><tr><th>단계</th><th>상황</th><th>대응 절</th><th>핵심 개념</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>경보 1,284건의 우선순위</td><td>11.2 보안 관제 체계 · 11.3.3 오탐·미탐과 경보 피로</td><td>SIEM 경보 설계, 위험 기반 분류(triage)</td></tr>
+        <tr><td>2</td><td>시간이 어긋난 로그 상관분석</td><td>11.1 로그 수집과 관리</td><td>정규화, 시간 동기화(NTP), 상관분석</td></tr>
+        <tr><td>3</td><td>백업 서버 대량 전송 경보</td><td>11.3.3 오탐·미탐 관리</td><td>오탐 검증, 예외 범위·만료 설정</td></tr>
+        <tr><td>4</td><td>정산 서버의 진짜 침해 징후</td><td>11.3.1 EDR·XDR·NDR · 11.3.2 MITRE ATT&amp;CK</td><td>행위 기반 탐지, 격리와 에스컬레이션</td></tr>
+        <tr><td>5</td><td>취약점 스캔 결과의 우선순위</td><td>11.4.2 취약점 스캔과 우선순위 결정</td><td>CVSS만이 아닌 노출·악용 여부·자산 중요도</td></tr>
+        <tr><td>6</td><td>패치 연기(예외) 승인 요청</td><td>11.4.3 패치 적용 검증과 예외 관리</td><td>보완 통제, 만료 기한, 책임자 지정</td></tr>
+        <tr><td>7</td><td>침해 지표(IoC) 전수 조회와 헌팅</td><td>11.5 위협 인텔리전스와 위협 헌팅</td><td>IoC 활용, 가설 기반 헌팅</td></tr>
+        <tr><td>8</td><td>아침 인수인계와 지표 보고</td><td>11.6 보안 감사와 지표 · 11.1.3 로그 무결성</td><td>KPI·KRI, 탐지·대응 역량 평가</td></tr>
+      </tbody>
+    </table></div>
+    <h3>오늘 밤의 교훈</h3>
+    <ul>
+      <li><strong>경보의 양이 아니라 맥락이 우선순위를 정합니다.</strong> 심각도 표시만으로 줄을 세우면, 자산 중요도와 상관관계 속에 숨은 진짜 침해가 뒤로 밀립니다.</li>
+      <li><strong>로그는 시간이 맞아야 이야기가 됩니다.</strong> 시간 동기화와 정규화가 무너지면 같은 사건도 서로 무관한 기록으로 흩어집니다.</li>
+      <li><strong>오탐 처리는 “끄는 것”이 아니라 “범위를 좁히는 것”입니다.</strong> 규칙 전체를 끄면 그 틈이 곧 미탐의 통로가 됩니다. 예외에는 대상·기간·승인자를 남기세요.</li>
+      <li><strong>취약점 우선순위는 점수표가 아니라 위험으로 정합니다.</strong> 외부 노출, 실제 악용 여부, 자산 중요도를 함께 봐야 패치 기한이 의미를 갖습니다.</li>
+      <li><strong>예외 승인은 연기가 아니라 계약입니다.</strong> 보완 통제와 만료 기한, 책임자가 없는 예외는 사실상 방치입니다.</li>
+      <li><strong>차단은 끝이 아니라 시작입니다.</strong> 침해 지표 하나로 전체 로그를 훑는 헌팅이 두 번째 감염을 막습니다.</li>
+      <li><strong>좋은 지표는 숫자를 줄이는 게 아니라 진실을 보여 줍니다.</strong> 경보 건수를 줄이는 것보다 탐지 시간·오탐률·미해결 위험을 정직하게 남기는 기록이 다음 밤을 지킵니다.</li>
+    </ul>
+    <div class="btn-row">
+      <button class="btn amber" id="btn-restart">다시 하기</button>
+      <button class="btn ghost" id="btn-reset-end">저장 기록 초기화</button>
+    </div>
+  </section>
+
+  <footer>시스템보안개론 제11장 실전 시뮬레이션 · 가상 사례 · 방어 목적의 학습용 자료입니다.</footer>
+</div>
+
+<script>
+"use strict";
+var STAGES=[
+{
+ title:"경보 1,284건, 어디부터 볼 것인가",
+ clock:"밤 10시 05분", sec:"11.2 보안 관제 체계 · 11.3.3 경보 피로",
+ body:"<p>교대 직후 SIEM 대기열에 경보 <strong>1,284건</strong>이 쌓여 있습니다. 대부분은 프린터·복합기의 반복 접속 실패, 만료된 인증서 경고처럼 평소에도 뜨는 잡음입니다. 그러나 인수인계 메모의 “정산 서버 로그인 실패 증가”가 마음에 걸립니다. 혼자 근무하는 야간에 모든 경보를 같은 무게로 볼 수는 없습니다.</p>",
+ evidence:{title:"증거 카드 — SIEM 경보 대기열 요약 (최근 30분)",html:
+  "<div class='scroll'><table><tr><th>경보 유형</th><th>건수</th><th>표시 심각도</th><th>대상 자산</th></tr>"+
+  "<tr><td>복합기·프린터 인증 실패 반복</td><td>612</td><td class='sev-m'>중간</td><td>사무기기 대역</td></tr>"+
+  "<tr><td>만료 임박 인증서 경고</td><td>388</td><td class='sev-m'>중간</td><td>사내 웹 서버 다수</td></tr>"+
+  "<tr><td>외부 스캔으로 추정되는 포트 접속 시도</td><td>241</td><td class='sev-h'>높음</td><td>방화벽 외측 인터페이스</td></tr>"+
+  "<tr><td>업무 시간 외 관리자 계정 로그인 실패</td><td>31</td><td class='sev-h'>높음</td><td>정산 서버 외 2대</td></tr>"+
+  "<tr><td>EDR 행위 탐지(의심 프로세스 실행)</td><td>12</td><td class='sev-c'>치명</td><td>업무용 PC·서버 혼재</td></tr></table></div>"+
+  "<p class='mono' style='margin-top:8px'>메모: 자산 등급표에서 정산 서버는 '핵심(1등급)', 사무기기는 '일반(3등급)'으로 분류되어 있다.</p>"},
+ choices:[
+  {t:"표시 심각도가 높은 순서대로, 치명 → 높음 → 중간 순으로 하나씩 처리한다.",
+   q:"ok",d:{acc:2,spd:-4,trust:-3},
+   r:"나쁘지 않은 출발이지만, 치명 경보 12건 중 상당수는 테스트 PC에서 반복되는 알려진 오탐이었습니다. 심각도 표시만으로는 자산 중요도와 맥락을 반영할 수 없어, 정산 서버 관련 경보에 닿기까지 시간이 걸렸습니다.",
+   w:"SIEM의 심각도는 규칙 작성자의 초기 추정일 뿐입니다. 자산 중요도, 경보 간 상관관계, 탐지 신뢰도를 결합한 위험 기반 분류가 있어야 경보 피로 속에서도 진짜 신호가 앞에 섭니다(11.2.1, 11.3.3)."},
+  {t:"자산 중요도·상관관계·탐지 신뢰도를 결합해 위험 점수로 다시 정렬하고, 반복 잡음은 묶어서 일괄 검토한다.",
+   q:"best",d:{acc:8,spd:6,trust:4},
+   r:"대기열이 빠르게 정리됩니다. 복합기·인증서 경보는 하나의 묶음으로 묶어 일괄 확인하고, 정산 서버의 로그인 실패 31건과 EDR 탐지 일부가 상위로 올라옵니다. “봐야 할 것”과 “흘려보낼 것”이 구분되기 시작했습니다.",
+   w:"경보 설계의 핵심은 많이 울리는 것이 아니라, 분석가가 먼저 볼 것을 앞에 세우는 것입니다. 자산 등급과 상관분석을 결합한 우선순위 산정이 경보 피로를 줄이는 첫 단계입니다(11.2.1)."},
+  {t:"오래된 경보부터 순서대로 처리해 대기열을 비우는 데 집중한다.",
+   q:"bad",d:{acc:-8,spd:-6,trust:-2},
+   r:"두 시간이 지나도 대기열은 잡음 경보로 가득합니다. 그사이 정산 서버의 로그인 실패는 계속 쌓였지만 화면 뒤쪽에 묻혀 있었습니다. 대기열을 비우는 것과 위험을 줄이는 것은 다른 일입니다.",
+   w:"선입선출은 공정한 순서가 아니라 위험을 방치하는 순서가 될 수 있습니다. 관제에서는 도착 순서가 아니라 위험 크기로 처리 순서를 정해야 합니다(11.2.3)."},
+  {t:"야간에는 인력이 부족하니, 중간 이하 경보는 전부 자동 종료하고 치명 경보만 본다.",
+   q:"bad",d:{acc:-10,spd:4,trust:-6},
+   r:"화면은 조용해졌지만, 정산 서버 로그인 실패(높음)와 그 전조였던 중간 경보들이 함께 사라졌습니다. 아침에 “왜 아무도 못 봤느냐”는 질문에 답할 기록조차 남지 않습니다.",
+   w:"자동 종료는 미탐을 제도화하는 조치입니다. 잡음을 줄이려면 규칙을 다듬고 묶음 처리와 예외 범위를 설계해야 하며, 종료한 경보도 감사 가능한 기록으로 남아야 합니다(11.3.3, 11.6.1)."}
+ ]
+},
+{
+ title:"시간이 어긋난 로그, 같은 사건인가",
+ clock:"밤 11시 20분", sec:"11.1 로그 수집과 관리",
+ body:"<p>우선순위를 매긴 뒤 정산 서버 관련 기록을 모아 보니 이상한 점이 보입니다. VPN 게이트웨이에서는 관리자 계정 <strong>로그인 성공</strong>이, 인증 서버에서는 같은 계정의 <strong>로그인 실패 반복</strong>이 기록되어 있는데, 시각이 서로 맞지 않아 같은 사건인지 판단이 서지 않습니다.</p>",
+ evidence:{title:"증거 카드 — 로그 발췌 (원본 시각 그대로)",html:
+  "<p class='mono'>[VPN 게이트웨이] 23:04:11  acct=svc_settle  result=SUCCESS  src=203.0.113.47 (외부)\n"+
+  "[인증 서버]     23:11:02  acct=svc_settle  result=FAIL x18 (비밀번호 오류)\n"+
+  "[인증 서버]     23:12:40  acct=svc_settle  result=SUCCESS\n"+
+  "[정산 서버]     23:05:03  acct=svc_settle  session=OPEN  src=VPN 대역\n"+
+  "[점검 메모] 인증 서버의 시간 동기화(NTP) 상태: 마지막 동기화 41일 전, 오차 약 +7분 추정</p>"},
+ choices:[
+  {t:"시각이 맞지 않으니 서로 무관한 사건으로 보고, 각각 따로 종결한다.",
+   q:"bad",d:{acc:-10,spd:-2,trust:-4},
+   r:"가장 위험한 판단이었습니다. 인증 서버 시계가 약 7분 앞서 있다는 점을 감안하면, 실패 반복 → 로그인 성공 → 정산 서버 세션 개방이 하나의 흐름으로 이어집니다. 무관하다고 종결한 순간, 진짜 침해의 발자국이 기록에서 지워졌습니다.",
+   w:"로그 상관분석의 전제는 시간 동기화와 정규화입니다. 장비마다 시계가 다르면 사건의 순서가 뒤집혀 보이고, 공격 흐름이 흩어져 버립니다(11.1.2)."},
+  {t:"각 장비의 시간 오차를 확인해 공통 기준 시각으로 보정한 뒤, 계정·출발지·세션을 축으로 다시 상관분석한다.",
+   q:"best",d:{acc:9,spd:4,trust:3},
+   r:"보정 후 그림이 선명해집니다. 외부 주소에서 관리자 계정 비밀번호를 반복 시도한 끝에 성공했고, 곧바로 정산 서버 세션이 열렸습니다. 단순한 로그인 실패가 아니라 <strong>계정 탈취가 의심되는 사건</strong>으로 격상됩니다.",
+   w:"수집 단계에서 시간 동기화(NTP)와 형식 정규화를 갖추고, 분석 단계에서는 오차를 보정해 상관분석하는 것이 로그 관리의 기본입니다. 원본 로그는 그대로 보존하고 보정 근거를 남기는 것도 중요합니다(11.1.2, 11.1.3)."},
+  {t:"일단 해당 계정을 즉시 잠그고, 분석은 아침 근무조에게 넘긴다.",
+   q:"ok",d:{acc:2,spd:2,trust:-3},
+   r:"추가 피해를 막는 조치로는 의미가 있지만, 이미 열린 세션이 남아 있는지, 어디까지 접근했는지를 모른 채 넘기면 아침까지 공백이 생깁니다. 정산 배치 작업이 같은 계정을 쓰고 있어 업무 중단 민원도 들어옵니다.",
+   w:"차단과 분석은 병행해야 합니다. 계정 조치 전에 활성 세션과 접근 범위를 확인하고, 업무 영향과 함께 기록을 남겨야 대응의 연속성이 유지됩니다(11.1, 11.2.3)."},
+  {t:"로그가 서로 모순되니 수집 체계를 의심하고, 오늘 밤 분석을 중단한 채 장비 점검부터 요청한다.",
+   q:"bad",d:{acc:-6,spd:-8,trust:-5},
+   r:"점검 요청은 필요하지만, 분석 중단이 문제입니다. 침해가 진행 중일 수 있는 상황에서 “도구가 완벽해질 때까지 기다리는” 태도는 공격자에게 시간을 벌어 줍니다.",
+   w:"로그 품질 문제는 개선 과제로 남기되, 지금 있는 기록으로 최선을 다해 판단하는 것이 관제의 역할입니다. 불완전한 증거를 다루는 법 자체가 분석 역량입니다(11.1.2, 11.6.3)."}
+ ]
+},
+{
+ title:"백업 서버의 대량 전송 — 오탐인가, 유출인가",
+ clock:"자정 12시 40분", sec:"11.3.3 오탐·미탐 관리와 경보 피로",
+ body:"<p>계정 탈취 의심 사건을 추적하는 와중에 또 다른 경보가 울립니다. 백업 서버가 외부 저장소로 <strong>대량의 데이터를 전송</strong>하고 있다는 탐지입니다. 데이터 유출이라면 대형 사고이지만, 백업 작업일 가능성도 큽니다. 피로가 쌓인 새벽, 판단이 흔들리기 쉬운 순간입니다.</p>",
+ evidence:{title:"증거 카드 — 대량 전송 경보 상세",html:
+  "<div class='scroll'><table><tr><th>항목</th><th>내용</th></tr>"+
+  "<tr><td>출발지</td><td>백업 서버 (자산 등급: 중요 2등급)</td></tr>"+
+  "<tr><td>목적지</td><td>계약된 외부 백업 저장소 주소와 일치</td></tr>"+
+  "<tr><td>전송량</td><td>평소 야간 백업의 약 1.8배</td></tr>"+
+  "<tr><td>변경 이력</td><td>어제 승인된 변경 티켓: “월말 정산 데이터 백업 범위 확대”</td></tr>"+
+  "<tr><td>실행 계정</td><td>백업 전용 서비스 계정 (평소와 동일)</td></tr></table></div>"},
+ choices:[
+  {t:"데이터 유출 가능성을 배제할 수 없으니 백업 서버를 즉시 네트워크에서 격리한다.",
+   q:"ok",d:{acc:-2,spd:-5,trust:-6},
+   r:"안전을 택한 결정이지만 대가가 큽니다. 월말 백업이 중단되어 복구 지점이 비게 되었고, 운영팀의 항의가 이어집니다. 증거(목적지·변경 티켓·계정)가 모두 정상 백업을 가리키고 있었는데도 확인 없이 격리한 점이 아쉽습니다.",
+   w:"격리는 강력한 조치인 만큼 근거 확인이 먼저입니다. 변경 이력과 자산 정보를 대조하는 몇 분의 검증이 불필요한 업무 중단과 신뢰 손실을 막습니다(11.3.3)."},
+  {t:"변경 티켓·목적지·실행 계정을 대조해 정상 백업으로 확인하고, 이 패턴에 한해 기간과 대상을 좁힌 예외를 등록한다.",
+   q:"best",d:{acc:8,spd:5,trust:5},
+   r:"정상 백업으로 확인됐습니다. 예외는 “백업 서버 → 계약 저장소, 월말 백업 시간대, 30일 후 재검토”로 범위를 좁혀 등록했고, 전송량이 기준을 크게 벗어나면 다시 경보가 울리도록 임계값도 남겼습니다. 오탐이 줄면서도 탐지 구멍은 생기지 않습니다.",
+   w:"오탐 관리는 규칙을 끄는 것이 아니라, 검증된 정상 행위에 대해 대상·기간·조건을 한정한 예외를 설계하는 것입니다. 만료와 재검토가 있어야 예외가 영구적인 사각지대가 되지 않습니다(11.3.3)."},
+  {t:"매번 울리는 경보이니 탐지 규칙 자체를 비활성화해 야간 근무를 편하게 만든다.",
+   q:"bad",d:{acc:-10,spd:5,trust:-7},
+   r:"오늘 밤은 조용해졌지만, 앞으로 어떤 서버에서든 대량 전송이 일어나도 아무도 모르게 됐습니다. 실제 유출이 이 규칙에 걸렸어야 할 순간, 탐지 체계는 침묵할 것입니다.",
+   w:"경보 피로를 규칙 비활성화로 푸는 것은 미탐을 사는 거래입니다. 오탐의 원인을 분석해 규칙을 다듬는 것이 정석이며, 규칙 변경은 승인과 기록을 거쳐야 합니다(11.3.2, 11.3.3)."},
+  {t:"판단을 미루고 경보를 “확인 중” 상태로 둔 채 다른 일부터 처리한다.",
+   q:"bad",d:{acc:-5,spd:-4,trust:-3},
+   r:"확인 중 상태의 경보는 쌓이고, 정작 중요한 계정 탈취 사건의 추적도 흐려집니다. 미뤄 둔 판단은 결국 아무도 책임지지 않는 공백이 됩니다.",
+   w:"모든 경보에 결론을 내릴 수는 없지만, 검증 가능한 증거가 있는 경보는 빠르게 종결해야 대기열의 신호 대 잡음비가 유지됩니다(11.2.3, 11.3.3)."}
+ ]
+},
+{
+ title:"정산 서버에서 발견된 진짜 침해 징후",
+ clock:"새벽 1시 50분", sec:"11.3.1 EDR·XDR·NDR · 11.3.2 MITRE ATT&CK",
+ body:"<p>시간 보정을 마친 상관분석 결과와 EDR 기록을 겹쳐 보니, 탈취가 의심되는 계정으로 접속한 세션에서 평소와 다른 행위가 이어졌습니다. 정산 서버에서 <strong>시스템 관리 도구로 위장한 의심 프로세스</strong>가 실행되고, 내부 다른 서버들을 탐색하는 접속이 짧은 시간에 몰렸습니다. MITRE ATT&amp;CK 기준으로 보면 자격 증명 접근 이후의 내부 이동 단계에 해당할 수 있는 패턴입니다.</p>",
+ evidence:{title:"증거 카드 — EDR 행위 탐지 요약 (정산 서버)",html:
+  "<div class='scroll'><table><tr><th>시각(보정)</th><th>행위</th><th>평가</th></tr>"+
+  "<tr><td>23:06</td><td>탈취 의심 계정으로 원격 세션 개방</td><td class='sev-h'>업무 시간 외 접속</td></tr>"+
+  "<tr><td>23:09</td><td>평소 없던 관리 도구 유사 프로세스 실행</td><td class='sev-c'>서명·경로 불일치</td></tr>"+
+  "<tr><td>23:12~23:20</td><td>내부 서버 14대로 짧은 접속 시도 반복</td><td class='sev-c'>내부 탐색 패턴</td></tr>"+
+  "<tr><td>23:21</td><td>보안 에이전트 서비스 중지 시도 (실패)</td><td class='sev-c'>방어 회피 시도 정황</td></tr></table></div>"+
+  "<p class='mono' style='margin-top:8px'>참고: 정산 서버의 정상 운영에서는 위 행위가 관측된 적이 없다. 백업·배치 작업 계정과도 무관하다.</p>"},
+ choices:[
+  {t:"관리자 작업일 수 있으니, 아침에 담당자에게 확인하기로 하고 경보를 보류한다.",
+   q:"bad",d:{acc:-12,spd:-6,trust:-6},
+   r:"진짜 침해를 눈앞에서 놓친 결정입니다. 그사이 의심 세션은 내부 탐색을 이어 갔고, 아침에야 발견된 흔적은 훨씬 넓게 퍼져 있었습니다. “관리자일 수도 있다”는 가능성은 증거가 가리키는 방향과 정반대였습니다.",
+   w:"행위 기반 탐지(EDR)는 파일이 아니라 행위의 맥락을 봅니다. 업무 시간 외 접속, 서명 불일치, 내부 탐색, 방어 회피 시도가 겹치면 보류가 아니라 격리와 에스컬레이션이 정답입니다(11.3.1, 11.3.2)."},
+  {t:"해당 서버의 네트워크를 격리하고 계정 세션을 종료한 뒤, 증거를 보존하며 당직 팀장에게 즉시 에스컬레이션한다.",
+   q:"best",d:{acc:10,spd:7,trust:6},
+   r:"격리로 내부 탐색이 멈췄고, 메모리·로그 등 증거가 보존된 상태로 사고 대응 절차가 시작됐습니다. 팀장은 야간 호출의 근거가 충분하다며 오히려 신속한 판단을 인정합니다. 정산 업무 영향은 우회 절차로 최소화하기로 했습니다.",
+   w:"탐지의 가치는 대응으로 이어질 때 완성됩니다. 격리·세션 종료·증거 보존·에스컬레이션을 한 묶음으로 실행하는 것이 SOC의 표준 흐름이며, SOAR 자동화도 이 순서를 돕기 위해 존재합니다(11.2.2, 11.2.3)."},
+  {t:"의심 프로세스만 종료하고 서버는 계속 운영하면서 지켜본다.",
+   q:"ok",d:{acc:1,spd:1,trust:-3},
+   r:"프로세스는 멈췄지만, 탈취된 계정과 열린 세션이 남아 있어 같은 행위가 반복될 수 있습니다. 지켜보는 동안 무엇이 더 진행됐는지 확신할 수 없는 상태가 이어집니다.",
+   w:"부분 조치는 공격 경로를 남깁니다. 계정·세션·호스트를 함께 다루는 격리가 필요하며, 조치 범위와 근거를 기록해야 합니다(11.3.1)."},
+  {t:"서버를 즉시 재부팅해 의심 행위를 끊는다.",
+   q:"bad",d:{acc:-7,spd:2,trust:-5},
+   r:"행위는 끊겼지만 메모리 속 증거가 사라졌고, 침해 범위와 진입 경로를 밝힐 단서가 크게 줄었습니다. 재부팅 후에도 탈취 계정은 그대로라 재접속 위험이 남습니다.",
+   w:"휘발성 증거는 재부팅과 함께 사라집니다. 격리와 증거 보존을 먼저 하고, 재부팅 같은 파괴적 조치는 분석 계획 안에서 결정해야 합니다(11.1.3, 11.3.1)."}
+ ]
+},
+{
+ title:"취약점 스캔 결과, 어떤 패치부터인가",
+ clock:"새벽 3시 10분", sec:"11.4.2 취약점 스캔과 우선순위 결정",
+ body:"<p>침해 대응이 진행되는 동안, 정기 취약점 스캔 결과가 도착했습니다. 패치 담당자는 “점수 높은 것부터 하면 되느냐”고 묻습니다. 그러나 스캔 목록에는 점수만으로 설명되지 않는 맥락이 숨어 있습니다. 야간에 긴급 패치 창구를 열 수 있는 건은 제한적입니다.</p>",
+ evidence:{title:"증거 카드 — 취약점 스캔 결과 (상위 항목)",html:
+  "<div class='scroll'><table><tr><th>자산</th><th>취약점</th><th>CVSS</th><th>노출·악용 정보</th></tr>"+
+  "<tr><td>개발 테스트 서버 (내부 전용, 중요 데이터 없음)</td><td>원격 코드 실행 가능</td><td class='sev-c'>9.8</td><td>외부 접근 불가, 악용 사례 없음</td></tr>"+
+  "<tr><td>고객 포털 웹 서버 (인터넷 공개)</td><td>인증 우회 가능</td><td class='sev-h'>7.5</td><td>실제 악용 중이라는 위협 정보 있음</td></tr>"+
+  "<tr><td>정산 서버 (핵심 자산)</td><td>권한 상승 가능</td><td class='sev-h'>7.8</td><td>내부망 전용, 오늘 침해 사건과 같은 망</td></tr>"+
+  "<tr><td>사무용 PC 다수</td><td>브라우저 취약점</td><td class='sev-m'>6.5</td><td>자동 업데이트로 대부분 해소 예정</td></tr></table></div>"},
+ choices:[
+  {t:"CVSS 9.8인 개발 테스트 서버부터 긴급 패치한다. 점수가 가장 높기 때문이다.",
+   q:"bad",d:{acc:-8,spd:-5,trust:-4},
+   r:"점수표의 함정에 빠졌습니다. 외부에서 닿을 수 없고 중요 데이터도 없는 테스트 서버를 고치는 동안, 실제로 악용 중인 고객 포털의 인증 우회 취약점은 그대로 열려 있었습니다.",
+   w:"CVSS는 취약점 자체의 심각도이지, 우리 조직의 위험이 아닙니다. 노출 범위, 실제 악용 여부, 자산 중요도를 결합해야 우선순위가 됩니다(11.4.2)."},
+  {t:"인터넷 공개 + 실제 악용 중인 고객 포털을 최우선으로 긴급 패치하고, 정산 서버는 침해 대응과 연계해 기한을 앞당긴다.",
+   q:"best",d:{acc:9,spd:6,trust:5},
+   r:"위험이 가장 큰 곳부터 막았습니다. 고객 포털은 야간 긴급 패치와 적용 검증까지 마쳤고, 정산 서버는 격리 해제 조건에 패치를 포함시켰습니다. 테스트 서버는 정기 일정으로, 대신 내부망 접근 제한을 확인했습니다.",
+   w:"우선순위는 심각도 × 노출 × 악용 가능성 × 자산 중요도의 조합입니다. 패치 후에는 적용 여부를 검증하고 기록하는 것까지가 취약점 관리입니다(11.4.2, 11.4.3)."},
+  {t:"건수가 가장 많은 사무용 PC부터 처리해 해소율을 빠르게 올린다.",
+   q:"bad",d:{acc:-7,spd:3,trust:-5},
+   r:"해소율 숫자는 좋아졌지만, 정작 공격자가 노리는 포털과 정산 서버의 위험은 그대로입니다. 지표가 목적이 되면 위험 관리는 뒷전이 됩니다.",
+   w:"취약점 지표는 건수 해소율이 아니라 위험 감소로 평가해야 합니다. 쉬운 것부터 세는 방식은 KRI를 왜곡합니다(11.4.2, 11.6.2)."},
+  {t:"침해 대응 중이니 패치는 전부 아침 이후로 미루고 스캔 결과만 공유한다.",
+   q:"ok",d:{acc:-3,spd:-4,trust:-2},
+   r:"대응에 집중하려는 의도는 이해되지만, 악용 중인 공개 취약점을 밤새 열어 두는 것은 또 다른 침해의 초대장입니다. 최소한 포털 건은 야간 조치나 임시 완화책이 필요했습니다.",
+   w:"사고 대응과 취약점 관리는 병행 과제입니다. 긴급 건에는 임시 완화책(접근 제한, 규칙 적용 등)이라도 먼저 걸어 두는 판단이 필요합니다(11.4.2)."}
+ ]
+},
+{
+ title:"“패치를 한 달만 미뤄 주세요” — 예외 승인 판단",
+ clock:"새벽 4시 20분", sec:"11.4.3 패치 적용 검증과 예외 관리",
+ body:"<p>정산 업무 담당자가 연락해 왔습니다. 정산 서버의 권한 상승 취약점 패치를 적용하면 연동 모듈 재검증이 필요해, <strong>한 달간 패치를 미뤄 달라</strong>는 요청입니다. 오늘 밤 그 서버에서 침해 정황까지 있었던 상황이라, 단순한 일정 조율로 볼 수 없습니다. 승인 권한은 당직 팀장에게 있지만, 분석가인 당신의 검토 의견이 결정의 근거가 됩니다.</p>",
+ evidence:{title:"증거 카드 — 예외 요청서 요지",html:
+  "<div class='scroll'><table><tr><th>항목</th><th>내용</th></tr>"+
+  "<tr><td>요청 내용</td><td>정산 서버 패치 30일 연기 (연동 모듈 재검증 필요)</td></tr>"+
+  "<tr><td>업무 영향</td><td>패치 시 정산 배치 중단 가능성, 재검증 일정 미정</td></tr>"+
+  "<tr><td>현재 상태</td><td>침해 정황으로 격리 중, 계정 조치 진행 중</td></tr>"+
+  "<tr><td>제안된 보완책</td><td>없음 (“내부망이라 괜찮을 것”이라는 의견만 첨부)</td></tr></table></div>"},
+ choices:[
+  {t:"업무가 중요하니 요청대로 30일 연기를 승인하고, 기록은 간단히 남긴다.",
+   q:"bad",d:{acc:-9,spd:2,trust:-8},
+   r:"보완책 없는 무기한에 가까운 연기는 방치와 다르지 않습니다. 침해 정황이 있었던 서버에서 권한 상승 취약점을 한 달간 열어 두는 결정은, 다음 사고 때 가장 먼저 지적받을 기록이 됩니다.",
+   w:"예외 관리는 연기를 허락하는 절차가 아니라, 위험을 수용하는 조건을 계약하는 절차입니다. 보완 통제·만료·책임자 없는 예외는 승인 대상이 아닙니다(11.4.3)."},
+  {t:"연기는 조건부로만 검토한다: 기간 단축, 접근 제한·강화 모니터링 등 보완 통제, 책임자와 만료일, 재검토 일정을 명시해 팀장 승인을 받는다.",
+   q:"best",d:{acc:9,spd:4,trust:7},
+   r:"업무 담당자와 협의해 연기 기간을 재검증 일정에 맞게 줄이고, 그 기간에는 정산 서버 접근을 최소 인원으로 제한하며 관련 경보를 최우선으로 모니터링하기로 했습니다. 만료일이 지나면 예외는 자동 종료되고, 책임자와 승인자가 기록에 남았습니다.",
+   w:"예외 승인의 핵심 요소는 보완 통제, 짧은 만료 기한, 책임자, 승인 기록, 만료 후 재검토입니다. 이 조건이 갖춰질 때 업무 연속성과 보안이 함께 설 수 있습니다(11.4.3, 11.6.1)."},
+  {t:"예외는 어떤 경우에도 안 된다며 즉시 패치를 강제한다.",
+   q:"ok",d:{acc:3,spd:-3,trust:-6},
+   r:"보안 원칙은 지켰지만, 재검증 없는 패치로 정산 배치가 멈추면 그 피해도 조직의 몫입니다. “무조건 불가”는 현업이 보안 절차를 우회하게 만드는 원인이 되기도 합니다.",
+   w:"예외 관리 제도가 존재하는 이유는 위험을 통제하며 업무를 잇기 위해서입니다. 거부만이 답이 아니라, 조건을 설계하는 것이 분석가의 역할입니다(11.4.3)."},
+  {t:"야간에 결정할 일이 아니니 아침 회의로 넘기고, 그때까지 서버 격리를 해제해 업무를 재개한다.",
+   q:"bad",d:{acc:-10,spd:-2,trust:-7},
+   r:"결정을 미루는 것보다 격리 해제가 더 위험합니다. 침해 범위 확인이 끝나지 않은 서버를 취약점까지 안은 채 업무망에 되돌리는 것은, 오늘 밤의 대응을 스스로 되돌리는 일입니다.",
+   w:"판단 유보와 위험 방치는 다릅니다. 결정이 미뤄지는 동안에도 격리·모니터링 같은 임시 통제는 유지되어야 합니다(11.4.3, 11.2.3)."}
+ ]
+},
+{
+ title:"침해 지표 하나로 전체를 훑어라 — 위협 헌팅",
+ clock:"새벽 5시 10분", sec:"11.5 위협 인텔리전스와 위협 헌팅",
+ body:"<p>동이 트기 전, 위협 인텔리전스 피드에서 오늘 밤 사건과 관련된 <strong>침해 지표(IoC)</strong>가 공유됐습니다. 탈취 계정 접속에 쓰인 외부 주소와, 의심 프로세스가 접촉을 시도한 도메인이 포함되어 있습니다. 정산 서버 한 대의 문제로 끝났는지, 아직 모릅니다.</p>",
+ evidence:{title:"증거 카드 — 공유된 침해 지표와 조회 범위",html:
+  "<p class='mono'>IoC-1  외부 주소 203.0.113.47 (탈취 계정 접속 출발지)\n"+
+  "IoC-2  도메인 cdn-update-check.example (의심 프로세스 접촉 시도)\n"+
+  "조회 가능 범위: 최근 30일 방화벽·프록시·DNS·인증 로그 (중앙 수집 완료)\n"+
+  "가설: 같은 지표를 쓴 다른 내부 자산이 있다면, 침해는 정산 서버 하나로 끝나지 않았다.</p>"},
+ choices:[
+  {t:"해당 외부 주소를 방화벽에서 차단했으니 조치 완료로 보고 사건을 종결한다.",
+   q:"bad",d:{acc:-11,spd:3,trust:-6},
+   r:"차단은 필요했지만 종결은 성급했습니다. 실제로는 며칠 전 다른 업무용 PC 한 대가 같은 도메인에 접촉한 기록이 있었고, 그 PC는 조용히 다음 지시를 기다리는 상태였습니다. 놓친 두 번째 거점이 다음 침해의 출발점이 됩니다.",
+   w:"IoC의 가치는 차단 목록에 넣는 데서 끝나지 않습니다. 과거 로그를 전수 조회해 같은 지표의 다른 흔적을 찾는 것이 위협 인텔리전스 활용의 핵심입니다(11.5.1, 11.5.2)."},
+  {t:"두 지표를 최근 30일 전체 로그에 대조해 다른 자산의 접촉 여부를 찾고, 가설을 세워 유사 행위까지 헌팅한다.",
+   q:"best",d:{acc:10,spd:5,trust:6},
+   r:"조회 결과, 업무용 PC 한 대에서 같은 도메인 접촉 기록이 발견돼 즉시 격리·점검에 들어갔습니다. “침해는 한 대로 끝나지 않았을 수 있다”는 가설이 두 번째 거점을 찾아낸 것입니다. 조회 범위와 결과가 기록으로 남았습니다.",
+   w:"가설 기반 위협 헌팅은 경보가 울리지 않은 영역을 능동적으로 찾는 활동입니다. IoC 조회와 행위 패턴 탐색을 결합하면 미탐의 사각지대를 줄일 수 있습니다(11.5.3)."},
+  {t:"지표가 확실한지 모르니, 인텔리전스 제공처의 확정을 기다린 뒤 조회한다.",
+   q:"ok",d:{acc:-2,spd:-6,trust:-2},
+   r:"신중함은 좋지만, 로그 조회 자체는 부작용이 없는 확인 작업입니다. 확정을 기다리는 동안 두 번째 거점은 계속 살아 있었습니다.",
+   w:"IoC는 신뢰도를 평가하며 쓰되, 내부 로그 대조처럼 비용이 낮은 확인은 먼저 수행하는 것이 합리적입니다. 지표의 출처와 신뢰도를 기록에 남기면 됩니다(11.5.2)."},
+  {t:"전 직원에게 지표 목록을 공지해 각자 자기 PC를 확인하게 한다.",
+   q:"bad",d:{acc:-6,spd:-5,trust:-5},
+   r:"공지로 확인을 맡기면 결과는 들쭉날쭉하고, 정작 흔적을 지우거나 놓치는 경우까지 생깁니다. 중앙 로그 조회로 몇 분이면 끝날 일을 조직 전체의 숙제로 만든 셈입니다.",
+   w:"헌팅은 중앙 수집된 로그와 탐지 체계를 활용하는 전문 활동입니다. 사용자에게 맡길 일과 관제 체계가 할 일을 구분해야 합니다(11.5.3, 11.1.1)."}
+ ]
+},
+{
+ title:"아침 인수인계 — 무엇을, 어떻게 남길 것인가",
+ clock:"아침 6시 50분", sec:"11.6 보안 감사와 지표 · 11.1.3 로그 무결성",
+ body:"<p>교대 시간이 다가옵니다. 오늘 밤 경보 1,284건에서 시작해 계정 탈취 의심, 서버 격리, 긴급 패치, 조건부 예외, 두 번째 거점 발견까지 이어진 긴 밤이었습니다. 주간 근무조와 경영진에게 남길 기록을 정리해야 합니다. 어떤 보고가 다음 밤을 더 안전하게 만들까요?</p>",
+ evidence:{title:"증거 카드 — 오늘 밤의 숫자들",html:
+  "<div class='scroll'><table><tr><th>지표</th><th>오늘 밤</th><th>비고</th></tr>"+
+  "<tr><td>수신 경보</td><td>1,284건</td><td>묶음 처리·예외 등록으로 대기열 정리</td></tr>"+
+  "<tr><td>진짜 침해로 확인</td><td>정산 서버 1대 + 업무용 PC 1대</td><td>격리·계정 조치 완료, 범위 확인 진행 중</td></tr>"+
+  "<tr><td>탐지까지 걸린 시간</td><td>접속 후 약 1시간 내 상관분석으로 특정</td><td>인증 서버 시간 오차(+7분) 발견이 계기</td></tr>"+
+  "<tr><td>미해결 위험</td><td>정산 서버 패치 예외(만료일·보완 통제 명시), 시간 동기화 점검</td><td>책임자 지정됨</td></tr>"+
+  "<tr><td>로그 상태</td><td>원본 보존, 보정 근거 기록, 무결성 확인 완료</td><td>감사 추적 가능</td></tr></table></div>"},
+ choices:[
+  {t:"“경보 1,284건을 모두 처리했습니다”라고 건수 중심으로 보고한다.",
+   q:"bad",d:{acc:-5,spd:0,trust:-7},
+   r:"숫자는 화려하지만 진실이 빠져 있습니다. 무엇을 놓칠 뻔했는지, 어떤 위험이 남아 있는지 알 수 없는 보고는 다음 근무조를 같은 밤으로 되돌려 보냅니다.",
+   w:"보안 운영 지표(KPI·KRI)는 활동량이 아니라 위험의 변화를 보여 줘야 합니다. 건수 자랑은 지표를 왜곡하고 개선 기회를 숨깁니다(11.6.2)."},
+  {t:"탐지 시간·오탐 처리 내역·미해결 위험·예외 만료일을 포함해, 근거 로그와 함께 인수인계한다.",
+   q:"best",d:{acc:8,spd:6,trust:9},
+   r:"주간 근무조는 어디서부터 이어받아야 할지 명확히 알 수 있게 됐고, 경영진 보고에는 남은 위험과 필요한 결정이 분리되어 담겼습니다. 시간 동기화 점검과 탐지 규칙 다듬기가 개선 과제로 등록됐습니다. 오늘 밤의 기록이 조직의 자산이 됐습니다.",
+   w:"좋은 지표와 인수인계는 탐지·대응 역량 평가의 재료입니다. 로그 무결성과 감사 추적이 보장될 때 기록은 신뢰를 얻습니다(11.6.2, 11.6.3, 11.1.3)."},
+  {t:"피곤하니 핵심만 구두로 전하고, 상세 기록은 내일 근무 때 정리한다.",
+   q:"bad",d:{acc:-6,spd:-5,trust:-6},
+   r:"구두 인수인계는 밤사이의 맥락을 절반쯤 잃어버립니다. 예외 만료일이나 조회 범위가 빠지면, 주간 근무조는 같은 확인을 처음부터 다시 해야 합니다.",
+   w:"관제의 연속성은 기록에서 나옵니다. 피로한 상태일수록 정해진 양식과 체크리스트로 기록을 남기는 체계가 필요합니다(11.2.3, 11.6.1)."},
+  {t:"침해 사실이 알려지면 불안만 커지니, 보고에서 침해 내용을 축소한다.",
+   q:"bad",d:{acc:-8,spd:0,trust:-10},
+   r:"축소된 보고는 단기적으로 조용하지만, 나중에 사실이 드러나는 순간 조직의 신뢰 전체가 무너집니다. 남은 위험에 대한 자원 지원도 받을 수 없게 됩니다.",
+   w:"보안 거버넌스는 정직한 위험 보고 위에 섭니다. 감사와 지표는 사실을 드러내기 위한 장치이지, 감추기 위한 장치가 아닙니다(11.6.1, 11.6.2)."}
+ ]
+}
+];
+
+/* 선택지 표시 순서(단계별 고정 섞기): 정답 위치가 일정하지 않도록 한다 */
+var ORDERS=[[1,3,0,2],[2,0,1,3],[3,1,0,2],[0,2,1,3],[2,3,1,0],[1,0,3,2],[3,2,0,1],[2,1,3,0]];
+var KEY="ssi-ch11-sim-v1";
+var state=null;
+function freshState(){return {stage:0,gauges:{acc:70,spd:70,trust:70},history:[],answered:false,done:false};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function load(){try{var s=localStorage.getItem(KEY);return s?JSON.parse(s):null;}catch(e){return null;}}
+function clamp(v){return Math.max(0,Math.min(100,v));}
+function $(id){return document.getElementById(id);}
+
+function renderGauges(){
+  var map={acc:["v-acc","b-acc"],spd:["v-spd","b-spd"],trust:["v-trust","b-trust"]};
+  for(var k in map){
+    var v=state.gauges[k];
+    $(map[k][0]).textContent=v;
+    var bar=$(map[k][1]); bar.style.width=v+"%";
+    if(v<40)bar.classList.add("low");else bar.classList.remove("low");
+  }
+  $("g-status").textContent=state.done?"근무 종료 — 디브리핑":
+    (state.stage>0||state.history.length>0)?("진행 중 — "+Math.min(state.stage+1,STAGES.length)+" / "+STAGES.length+" 단계"):"브리핑";
+}
+
+function showStage(){
+  var i=state.stage, s=STAGES[i];
+  $("briefing").classList.add("hidden");
+  $("debrief").classList.add("hidden");
+  $("stage-card").classList.remove("hidden");
+  $("prog-bar").style.width=(i/STAGES.length*100)+"%";
+  $("stage-no").textContent=(i+1)+"단계 / "+STAGES.length;
+  $("stage-clock").textContent=s.clock;
+  $("stage-sec").textContent=s.sec;
+  $("stage-title").textContent=s.title;
+  var extra="";
+  if(i===6){
+    var missed=state.history.some(function(h){return h.stage===3&&h.q==="bad";});
+    if(missed)extra="<div class='alert-note'><strong>지난 판단의 여파:</strong> 새벽에 정산 서버 징후를 보류했던 탓에, 의심 세션이 더 오래 활동한 정황이 추가로 확인됐습니다. 이번 조회에서 그 흔적까지 함께 찾아야 합니다. 아직 회복할 기회가 있습니다.</div>";
+  }
+  $("stage-body").innerHTML=s.body+extra+
+    "<div class='evidence'><div class='ev-title'>"+s.evidence.title+"</div>"+s.evidence.html+"</div>"+
+    "<p><strong>당신의 선택은?</strong> <span class='small'>(키보드 1~"+s.choices.length+" 키 사용 가능)</span></p>";
+  var box=$("choices"); box.innerHTML="";
+  ORDERS[i].forEach(function(origIdx,idx){
+    var c=s.choices[origIdx];
+    var b=document.createElement("button");
+    b.className="choice"; b.type="button";
+    b.innerHTML="<span class='num'>"+(idx+1)+"</span><span class='txt'></span>";
+    b.querySelector(".txt").textContent=c.t;
+    b.addEventListener("click",function(){choose(idx);});
+    box.appendChild(b);
+  });
+  $("feedback-slot").innerHTML="";
+  state.answered=false;
+  renderGauges();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function deltaText(d){
+  var names={acc:"탐지 정확도",spd:"대응 속도·연속성",trust:"피로 관리·신뢰"},parts=[];
+  for(var k in names){var v=d[k]||0;parts.push(names[k]+" "+(v>0?"+":"")+v);}
+  return parts.join(" · ");
+}
+
+function choose(idx){
+  if(state.answered)return;
+  state.answered=true;
+  var i=state.stage,s=STAGES[i],c=s.choices[ORDERS[i][idx]];
+  state.gauges.acc=clamp(state.gauges.acc+(c.d.acc||0));
+  state.gauges.spd=clamp(state.gauges.spd+(c.d.spd||0));
+  state.gauges.trust=clamp(state.gauges.trust+(c.d.trust||0));
+  state.history.push({stage:i,title:s.title,choice:c.t,q:c.q});
+  var btns=$("choices").querySelectorAll(".choice");
+  btns.forEach(function(b,j){b.disabled=true;if(j===idx)b.classList.add("picked-"+c.q);});
+  var head=c.q==="best"?"최선의 판단입니다":(c.q==="ok"?"절반의 판단입니다":"위험한 판단이었습니다");
+  var last=i===STAGES.length-1;
+  $("feedback-slot").innerHTML=
+    "<div class='feedback "+c.q+"' role='status'><h3>"+head+"</h3><p>"+c.r+"</p>"+
+    "<p class='delta'>게이지 변화 — "+deltaText(c.d)+"</p>"+
+    "<div class='why'><strong>해설 ("+s.sec+")</strong><p style='margin:4px 0 0'>"+c.w+"</p></div>"+
+    "<div class='btn-row'><button class='btn' id='btn-next'>"+(last?"디브리핑 보기":"다음 단계로")+"</button></div></div>";
+  $("prog-bar").style.width=((i+1)/STAGES.length*100)+"%";
+  renderGauges(); save();
+  $("btn-next").addEventListener("click",function(){
+    if(last){state.done=true;save();showDebrief();}
+    else{state.stage=i+1;save();showStage();}
+  });
+  $("btn-next").focus();
+}
+
+function showDebrief(){
+  $("briefing").classList.add("hidden");
+  $("stage-card").classList.add("hidden");
+  $("debrief").classList.remove("hidden");
+  var g=state.gauges;
+  var avg=Math.round((g.acc+g.spd+g.trust)/3);
+  var best=state.history.filter(function(h){return h.q==="best";}).length;
+  var grade,desc,cls="";
+  if(avg>=88&&best>=6){grade="S";desc="경보 폭주 속에서도 진짜 침해를 정확히 가려내고, 기록까지 완성한 모범적인 야간 관제였습니다.";}
+  else if(avg>=78){grade="A";desc="핵심 판단을 대부분 맞혔습니다. 아쉬운 단계의 해설을 복기하면 다음 밤은 더 단단해집니다.";}
+  else if(avg>=65){grade="B";desc="큰 흐름은 잡았지만, 몇 번의 판단에서 위험이 새어 나갔습니다. 복기 표에서 해당 단계를 다시 살펴보세요.";cls="mid";}
+  else if(avg>=50){grade="C";desc="경보 피로와 우선순위 판단에서 흔들린 밤이었습니다. 해설의 절(節)을 교재에서 확인하고 다시 도전해 보세요.";cls="mid";}
+  else{grade="D";desc="진짜 침해를 놓치거나 위험을 방치한 판단이 많았습니다. 브리핑부터 다시 읽고, 증거 카드를 근거로 판단하는 연습을 해 보세요.";cls="low";}
+  var ge=$("grade");ge.textContent=grade;ge.className="grade "+cls;
+  $("score-line").textContent="종합 "+avg+"점 · 탐지 정확도 "+g.acc+" · 대응 속도·연속성 "+g.spd+" · 피로 관리·신뢰 "+g.trust+" · 최선의 판단 "+best+" / "+STAGES.length;
+  $("grade-desc").textContent=desc;
+  var tb=$("review-table").querySelector("tbody");tb.innerHTML="";
+  var verdict={best:"<span class='verdict-best'>최선</span>",ok:"<span class='verdict-ok'>절반</span>",bad:"<span class='verdict-bad'>위험</span>"};
+  state.history.forEach(function(h){
+    var tr=document.createElement("tr");
+    [String(h.stage+1),h.title,h.choice].forEach(function(txt){
+      var td=document.createElement("td");td.textContent=txt;tr.appendChild(td);
+    });
+    var td=document.createElement("td");td.innerHTML=verdict[h.q];tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+  renderGauges();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function resetAll(){
+  try{localStorage.removeItem(KEY);}catch(e){}
+  state=freshState();
+  $("debrief").classList.add("hidden");
+  $("stage-card").classList.add("hidden");
+  $("briefing").classList.remove("hidden");
+  $("btn-resume").classList.add("hidden");
+  $("btn-start").textContent="야간 근무 시작하기";
+  $("save-note").textContent="";
+  renderGauges();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+$("btn-start").addEventListener("click",function(){
+  state=freshState();save();showStage();
+});
+$("btn-resume").addEventListener("click",function(){
+  if(state.done)showDebrief();
+  else{
+    /* 답변 직후 저장된 경우: 다음 단계부터 이어감 */
+    if(state.history.length>state.stage&&state.stage<STAGES.length-1)state.stage=state.history.length;
+    if(state.history.length>=STAGES.length){state.done=true;save();showDebrief();return;}
+    showStage();
+  }
+});
+$("btn-reset-top").addEventListener("click",resetAll);
+$("btn-reset-end").addEventListener("click",resetAll);
+$("btn-restart").addEventListener("click",function(){state=freshState();save();showStage();});
+
+document.addEventListener("keydown",function(e){
+  if($("stage-card").classList.contains("hidden")||state.answered)return;
+  var n=parseInt(e.key,10);
+  if(n>=1&&n<=STAGES[state.stage].choices.length)choose(n-1);
+});
+
+/* 초기화: 저장된 진행 복원 */
+(function init(){
+  var saved=load();
+  if(saved&&saved.gauges&&saved.history){
+    state=saved;
+    if(state.done||state.history.length>0){
+      $("btn-resume").classList.remove("hidden");
+      $("btn-start").textContent="처음부터 새로 시작하기";
+      $("save-note").textContent=state.done?"이전 근무 기록이 저장되어 있습니다. 디브리핑을 다시 보거나 새로 시작할 수 있습니다."
+        :"진행 중인 근무 기록이 있습니다. ("+state.history.length+"단계 완료) 이어서 하거나 새로 시작하세요.";
+    }
+  }else state=freshState();
+  renderGauges();
+})();
+</script>
+</body>
+</html>

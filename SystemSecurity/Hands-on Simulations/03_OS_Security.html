@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제3장 운영체제 보안 실전 시뮬레이션 — 연구실 서버 권한 사고</title>
+<style>
+  :root{
+    --slate:#1c2430; --slate2:#263242; --slate3:#33445a;
+    --emerald:#0e7c66; --emerald-d:#0a5f4f; --emerald-l:#e3f2ee;
+    --amber:#e8a13a; --amber-l:#fdf3e0;
+    --red:#c0392b; --red-l:#fbeeec;
+    --blue:#2e6da4; --blue-l:#e8f0f7;
+    --ink:#1c2430; --muted:#5a6a7d; --line:#d8e0e8;
+    --bg:#eef2f5; --card:#ffffff;
+    --radius:14px;
+    --shadow:0 2px 10px rgba(28,36,48,.08);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    line-height:1.65; font-size:16px; word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:920px; margin:0 auto; padding:0 16px 64px}
+
+  /* ---------- 헤더 ---------- */
+  header.hero{
+    background:linear-gradient(135deg,var(--slate) 0%,var(--slate2) 62%,var(--emerald-d) 130%);
+    color:#fff; padding:34px 0 28px; margin-bottom:22px;
+  }
+  .hero .wrap{padding-bottom:0}
+  .badge-row{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px}
+  .badge{
+    display:inline-block; background:var(--amber); color:#3a2a08; font-weight:700;
+    font-size:.82rem; padding:4px 12px; border-radius:999px; letter-spacing:.02em;
+  }
+  .badge.ghost{background:rgba(255,255,255,.14); color:#dfe9f2; border:1px solid rgba(255,255,255,.35); font-weight:600}
+  .hero h1{margin:0 0 8px; font-size:clamp(1.5rem,4.5vw,2.15rem); line-height:1.3}
+  .hero p{margin:0; color:#c9d6e2; max-width:44em}
+  .hero .fic{margin-top:12px; font-size:.88rem; color:#f2cf93}
+
+  /* ---------- 게이지 ---------- */
+  .gauges{
+    position:sticky; top:0; z-index:20; background:var(--card);
+    border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:14px 18px 12px; margin-bottom:20px;
+  }
+  .gauges h2{margin:0 0 10px; font-size:.9rem; color:var(--muted); letter-spacing:.04em}
+  .gauge-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+  .gauge .g-label{display:flex; justify-content:space-between; align-items:baseline; font-weight:700; font-size:.95rem}
+  .gauge .g-val{font-size:1.15rem; font-variant-numeric:tabular-nums}
+  .gauge .g-desc{font-size:.78rem; color:var(--muted); margin-top:2px}
+  .bar{height:12px; background:#e4ebf0; border-radius:999px; overflow:hidden; margin-top:6px}
+  .bar>i{display:block; height:100%; border-radius:999px; transition:width .7s ease}
+  .bar.sec>i{background:linear-gradient(90deg,var(--emerald-d),var(--emerald))}
+  .bar.cont>i{background:linear-gradient(90deg,var(--blue),#4a90c4)}
+  .bar.trust>i{background:linear-gradient(90deg,#c47f1d,var(--amber))}
+  .bar.low>i{background:linear-gradient(90deg,#96281b,var(--red))!important}
+  @media (max-width:640px){
+    .gauge-grid{grid-template-columns:1fr; gap:10px}
+    .gauge .g-desc{display:none}
+  }
+
+  /* ---------- 카드 공통 ---------- */
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:26px 28px; margin-bottom:20px;
+  }
+  @media (max-width:640px){ .card{padding:20px 18px} }
+  .card h2{margin:0 0 14px; font-size:1.3rem; line-height:1.4}
+  .card h3{margin:22px 0 8px; font-size:1.05rem; color:var(--slate2)}
+  .card p{margin:0 0 12px}
+  .tag{
+    display:inline-block; background:var(--emerald-l); color:var(--emerald-d);
+    font-size:.8rem; font-weight:700; padding:3px 10px; border-radius:999px; margin-bottom:10px;
+  }
+  .tag.amber{background:var(--amber-l); color:#8a5a10}
+  ul.tight{margin:6px 0 12px; padding-left:1.25em}
+  ul.tight li{margin-bottom:5px}
+
+  .brief-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0}
+  @media (max-width:640px){ .brief-grid{grid-template-columns:1fr} }
+  .brief-item{background:#f5f8fa; border:1px solid var(--line); border-left:4px solid var(--emerald); border-radius:10px; padding:14px 16px}
+  .brief-item.amber{border-left-color:var(--amber)}
+  .brief-item.blue{border-left-color:var(--blue)}
+  .brief-item h3{margin:0 0 6px; font-size:.95rem}
+  .brief-item p{margin:0; font-size:.94rem}
+
+  /* ---------- 진행 표시 ---------- */
+  .progress-row{display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap}
+  .progress-row .step-label{font-weight:700; color:var(--slate2)}
+  .dots{display:flex; gap:6px}
+  .dots i{width:26px; height:8px; border-radius:999px; background:#d5dfe8; display:block}
+  .dots i.done{background:var(--emerald)}
+  .dots i.now{background:var(--amber)}
+  .progress-row .sec-label{margin-left:auto; font-size:.85rem; color:var(--muted)}
+
+  /* ---------- 증거 카드 ---------- */
+  .evidence{
+    background:var(--slate); color:#e6eef5; border-radius:12px; padding:18px 20px; margin:16px 0;
+  }
+  .evidence h3{margin:0 0 4px; color:#fff; font-size:1rem}
+  .evidence .ev-sub{font-size:.85rem; color:#a9bccb; margin:0 0 12px}
+  .table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch}
+  .evidence table{border-collapse:collapse; width:100%; font-size:.9rem; min-width:520px}
+  .evidence th,.evidence td{border-bottom:1px solid #3a4a5e; padding:8px 10px; text-align:left; vertical-align:top}
+  .evidence th{color:#f2cf93; font-size:.82rem; letter-spacing:.03em; white-space:nowrap}
+  .evidence td.mono,.mono{font-family:Consolas,"D2Coding",monospace; font-size:.88em}
+  .pill{display:inline-block; font-size:.76rem; font-weight:700; padding:1px 8px; border-radius:999px; white-space:nowrap}
+  .pill.bad{background:#5a241e; color:#f5b7ae}
+  .pill.warn{background:#5a4517; color:#f2cf93}
+  .pill.ok{background:#14473c; color:#9fdcc9}
+  .evidence pre{
+    margin:0; font-family:Consolas,"D2Coding",monospace; font-size:.86rem; line-height:1.7;
+    white-space:pre-wrap; overflow-wrap:anywhere; color:#d7e5ef;
+  }
+  .evidence .ev-note{margin:12px 0 0; font-size:.86rem; color:#a9bccb}
+
+  /* ---------- 선택지 ---------- */
+  .question{font-weight:700; font-size:1.05rem; margin:18px 0 12px}
+  .choices{display:grid; gap:12px}
+  .choice{
+    text-align:left; width:100%; cursor:pointer; background:#fbfcfd;
+    border:2px solid var(--line); border-radius:12px; padding:15px 18px;
+    font:inherit; color:var(--ink); line-height:1.6;
+    transition:border-color .15s, background .15s, transform .1s;
+  }
+  .choice:hover{border-color:var(--emerald); background:var(--emerald-l)}
+  .choice:active{transform:scale(.995)}
+  .choice:focus-visible, button:focus-visible, a:focus-visible{
+    outline:3px solid var(--amber); outline-offset:2px;
+  }
+  .choice .c-head{display:flex; gap:10px; align-items:flex-start}
+  .choice .c-key{
+    flex:0 0 auto; width:28px; height:28px; border-radius:50%; margin-top:1px;
+    background:var(--slate2); color:#fff; font-weight:700; font-size:.9rem;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .choice .c-title{font-weight:700}
+  .choice .c-desc{display:block; font-size:.92rem; color:var(--muted); margin-top:3px}
+  .choice[disabled]{cursor:default; opacity:.75}
+  .choice.picked{border-color:var(--emerald); background:var(--emerald-l); opacity:1}
+  .choice.picked-bad{border-color:var(--red); background:var(--red-l); opacity:1}
+  .choice.picked-mid{border-color:var(--amber); background:var(--amber-l); opacity:1}
+
+  /* ---------- 결과 피드백 ---------- */
+  .feedback{border-radius:12px; padding:18px 20px; margin-top:18px; border:1px solid var(--line)}
+  .feedback.good{background:var(--emerald-l); border-color:#bfe0d6}
+  .feedback.mid{background:var(--amber-l); border-color:#f0ddba}
+  .feedback.bad{background:var(--red-l); border-color:#f2cdc7}
+  .feedback h3{margin:0 0 8px; font-size:1.05rem}
+  .feedback.good h3{color:var(--emerald-d)}
+  .feedback.mid h3{color:#8a5a10}
+  .feedback.bad h3{color:var(--red)}
+  .feedback p{margin:0 0 10px}
+  .feedback .explain{background:rgba(255,255,255,.65); border-radius:10px; padding:12px 14px; font-size:.94rem}
+  .feedback .recover{font-size:.94rem; margin-top:10px}
+  .delta-row{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px}
+  .delta{font-size:.85rem; font-weight:700; padding:3px 11px; border-radius:999px; background:#fff; border:1px solid var(--line)}
+  .delta.up{color:var(--emerald-d)} .delta.down{color:var(--red)} .delta.flat{color:var(--muted)}
+
+  /* ---------- 버튼 ---------- */
+  .btn{
+    display:inline-block; cursor:pointer; font:inherit; font-weight:700;
+    background:var(--emerald); color:#fff; border:none; border-radius:10px;
+    padding:13px 26px; font-size:1rem; transition:background .15s;
+  }
+  .btn:hover{background:var(--emerald-d)}
+  .btn.secondary{background:#fff; color:var(--slate2); border:2px solid var(--line)}
+  .btn.secondary:hover{border-color:var(--slate3); background:#f5f8fa}
+  .btn.danger-ghost{background:transparent; color:var(--muted); border:1px solid var(--line); font-weight:600; padding:9px 16px; font-size:.9rem}
+  .btn.danger-ghost:hover{color:var(--red); border-color:var(--red); background:#fff}
+  .btn-row{display:flex; flex-wrap:wrap; gap:12px; margin-top:20px; align-items:center}
+  .btn-row .spacer{flex:1}
+
+  /* ---------- 최종 등급/디브리핑 ---------- */
+  .grade-box{
+    display:flex; gap:22px; align-items:center; flex-wrap:wrap;
+    background:linear-gradient(135deg,var(--slate),var(--slate2)); color:#fff;
+    border-radius:12px; padding:24px 26px; margin-bottom:18px;
+  }
+  .grade-letter{
+    font-size:3.4rem; font-weight:800; line-height:1; color:var(--amber);
+    border:3px solid var(--amber); border-radius:16px; padding:14px 22px; text-align:center;
+  }
+  .grade-box h3{margin:0 0 6px; color:#fff; font-size:1.25rem}
+  .grade-box p{margin:0; color:#c9d6e2}
+  .grade-box .score{font-variant-numeric:tabular-nums; font-weight:700; color:#fff}
+  table.plain{border-collapse:collapse; width:100%; font-size:.93rem}
+  table.plain th,table.plain td{border-bottom:1px solid var(--line); padding:9px 10px; text-align:left; vertical-align:top}
+  table.plain th{background:#f5f8fa; color:var(--slate2); font-size:.85rem; white-space:nowrap}
+  .verdict{font-weight:700; white-space:nowrap}
+  .verdict.good{color:var(--emerald-d)} .verdict.mid{color:#8a5a10} .verdict.bad{color:var(--red)}
+  .lesson{border-left:4px solid var(--amber); background:var(--amber-l); border-radius:0 10px 10px 0; padding:12px 16px; margin-bottom:12px}
+  .lesson strong{display:block; margin-bottom:2px}
+  .lesson p{margin:0; font-size:.95rem}
+
+  .notice{background:var(--blue-l); border:1px solid #c9dcee; border-radius:10px; padding:12px 16px; font-size:.92rem; margin:14px 0}
+  footer{color:var(--muted); font-size:.86rem; text-align:center; padding:8px 16px 0}
+  .hidden{display:none!important}
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important; scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="badge-row">
+      <span class="badge">실전 시뮬레이션</span>
+      <span class="badge ghost">시스템보안개론 제3장 · 운영체제 보안</span>
+    </div>
+    <h1>연구실 서버 권한 사고<br>— 공유 폴더에서 시작된 하루</h1>
+    <p>공유 폴더 권한 과다, 관리자 승격 남용, 패치 지연이 한꺼번에 드러난 대학 연구실에서,
+       시스템 관리자로서 일곱 번의 의사결정을 내려 연구를 멈추지 않으면서 운영체제의 보호 메커니즘을 되살리세요.</p>
+    <p class="fic">※ 이 사례는 학습을 위해 만든 가상 사례입니다. 등장하는 연구실·계정·수치는 모두 가상의 것이며, 실제 기관과 무관합니다.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 게이지 -->
+  <section class="gauges" aria-label="현재 상태 게이지">
+    <h2>연구실 현재 상태</h2>
+    <div class="gauge-grid">
+      <div class="gauge">
+        <div class="g-label"><span>보안 수준</span><span class="g-val" id="val-sec">36</span></div>
+        <div class="bar sec" id="bar-sec"><i style="width:36%"></i></div>
+        <div class="g-desc">권한·패치·격리가 얼마나 제대로 작동하는가</div>
+      </div>
+      <div class="gauge">
+        <div class="g-label"><span>연구 연속성</span><span class="g-val" id="val-cont">82</span></div>
+        <div class="bar cont" id="bar-cont"><i style="width:82%"></i></div>
+        <div class="g-desc">실험·데이터 수집·마감이 얼마나 차질 없이 이어지는가</div>
+      </div>
+      <div class="gauge">
+        <div class="g-label"><span>신뢰 · 비용</span><span class="g-val" id="val-trust">60</span></div>
+        <div class="bar trust" id="bar-trust"><i style="width:60%"></i></div>
+        <div class="g-desc">구성원의 신뢰가 높고, 낭비되는 비용·수고가 적을수록 높음</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ① 브리핑 -->
+  <section class="card" id="briefing">
+    <span class="tag">브리핑</span>
+    <h2>월요일 아침, 연구실 서버 점검표가 빨갛게 물들었다</h2>
+    <p>대학원생 14명과 학부 연구생 6명이 함께 쓰는 <strong>가상의 「하늘빛 데이터 연구실」</strong>은
+       Linux 파일·계산 서버 1대와 Windows 워크스테이션 12대를 운영합니다. 지난 주말, 대학 정보보호팀의 정기 점검에서
+       공유 폴더 권한 과다, 공용 관리자 계정, 수개월째 밀린 커널 패치가 한꺼번에 지적됐습니다.
+       아직 실제 침해 흔적은 확인되지 않았지만, 이대로 두면 작은 실수 하나가 연구 데이터 전체의 사고로 번질 수 있는 상태입니다.</p>
+    <p>당신은 이 연구실의 <strong>시스템 관리자</strong>입니다. 학회 마감과 실험 일정이 겹친 한 주 동안,
+       증거를 확인하고 일곱 가지 결정을 내려야 합니다. 무조건 잠그면 연구가 멈추고, 편의를 택하면 위험이 쌓입니다.
+       <strong>최소 권한, 단계적 적용, 공지와 예외 창구</strong>가 균형의 열쇠입니다.</p>
+
+    <div class="brief-grid">
+      <div class="brief-item">
+        <h3>조직</h3>
+        <p>가상 대학 연구실. Linux 서버 1대(파일·계산·데이터 수집), Windows 워크스테이션 12대, 구성원 20명.</p>
+      </div>
+      <div class="brief-item amber">
+        <h3>당신의 역할</h3>
+        <p>연구실 시스템 관리자. 계정·권한·패치·하드닝을 결정하고, 교수와 구성원에게 변경을 설명할 책임이 있습니다.</p>
+      </div>
+      <div class="brief-item blue">
+        <h3>상황</h3>
+        <p>공유 폴더 누구나 수정 가능, 전원 관리자 승격 가능, 졸업생 계정 잔존, 커널 패치 8개월 지연, 로그·감사 부재.</p>
+      </div>
+      <div class="brief-item">
+        <h3>목표</h3>
+        <p>연구 연속성을 지키면서 보안 수준을 끌어올리고, 구성원의 신뢰를 잃지 않는 운영 기준(베이스라인)을 남기는 것.</p>
+      </div>
+    </div>
+
+    <h3>진행 방법</h3>
+    <ul class="tight">
+      <li>단계마다 <strong>상황과 증거 카드</strong>(권한 목록·계정 현황·로그 요약 등)를 읽고 선택지 중 하나를 고르세요.</li>
+      <li>선택 즉시 결과와 해설이 나오고, 위쪽 <strong>게이지 3종</strong>이 움직입니다. 잘못된 선택은 상황을 악화시키지만, 이후 단계에서 회복할 수 있습니다.</li>
+      <li>일곱 단계를 마치면 <strong>최종 등급과 디브리핑</strong>(복기, 절 대응표, 교훈)이 제공됩니다.</li>
+      <li>진행 상황은 이 브라우저에 자동 저장됩니다. 실제 비밀번호를 입력하는 곳은 없으며, 모든 내용은 방어 목적의 가상 사례입니다.</li>
+    </ul>
+
+    <div class="btn-row">
+      <button class="btn" id="btn-start" type="button">시뮬레이션 시작하기</button>
+      <span class="spacer"></span>
+      <button class="btn danger-ghost" id="btn-reset-brief" type="button">저장된 진행 초기화</button>
+    </div>
+    <p class="notice hidden" id="resume-note">이전에 진행하던 기록이 저장되어 있습니다. 「이어서 하기」를 누르면 중단한 단계부터 계속됩니다. 처음부터 하려면 초기화를 눌러 주세요.</p>
+  </section>
+
+  <!-- ② 단계 -->
+  <section class="card hidden" id="stage-card" aria-label="시뮬레이션 단계">
+    <div class="progress-row">
+      <span class="step-label" id="step-label">단계 1 / 7</span>
+      <span class="dots" id="dots" aria-hidden="true"></span>
+      <span class="sec-label" id="sec-label"></span>
+    </div>
+    <span class="tag" id="stage-tag"></span>
+    <h2 id="stage-title"></h2>
+    <div id="stage-situation"></div>
+
+    <div class="evidence" id="evidence-box">
+      <h3 id="ev-title"></h3>
+      <p class="ev-sub" id="ev-sub"></p>
+      <div id="ev-body"></div>
+      <p class="ev-note" id="ev-note"></p>
+    </div>
+
+    <p class="question" id="stage-question"></p>
+    <div class="choices" id="choices" role="group" aria-label="선택지"></div>
+
+    <div class="feedback hidden" id="feedback" aria-live="polite"></div>
+
+    <div class="btn-row hidden" id="next-row">
+      <button class="btn" id="btn-next" type="button">다음 단계로</button>
+      <span class="spacer"></span>
+      <button class="btn danger-ghost" id="btn-reset-stage" type="button">처음부터 다시 하기</button>
+    </div>
+  </section>
+
+  <!-- ④ 최종 등급 + 디브리핑 -->
+  <section class="card hidden" id="debrief">
+    <span class="tag amber">디브리핑</span>
+    <h2>한 주의 결정을 복기합니다</h2>
+    <div class="grade-box">
+      <div class="grade-letter" id="grade-letter">A</div>
+      <div>
+        <h3 id="grade-title"></h3>
+        <p id="grade-desc"></p>
+        <p style="margin-top:8px">종합 점수 <span class="score" id="grade-score"></span>점
+           · 보안 수준 <span class="score" id="final-sec"></span>
+           · 연구 연속성 <span class="score" id="final-cont"></span>
+           · 신뢰·비용 <span class="score" id="final-trust"></span></p>
+      </div>
+    </div>
+    <p id="debrief-summary"></p>
+
+    <h3>선택 복기</h3>
+    <div class="table-scroll">
+      <table class="plain">
+        <thead><tr><th>단계</th><th>당신의 선택</th><th>판정</th><th>핵심 해설</th></tr></thead>
+        <tbody id="review-body"></tbody>
+      </table>
+    </div>
+
+    <h3>제3장 절 대응표</h3>
+    <div class="table-scroll">
+      <table class="plain">
+        <thead><tr><th>단계</th><th>대응 절</th><th>다룬 개념</th></tr></thead>
+        <tbody id="mapping-body"></tbody>
+      </table>
+    </div>
+
+    <h3>이번 사례의 교훈</h3>
+    <div id="lessons"></div>
+
+    <div class="btn-row">
+      <button class="btn" id="btn-restart" type="button">다시 하기</button>
+      <button class="btn secondary" id="btn-reset-final" type="button">저장 기록 초기화</button>
+    </div>
+  </section>
+
+  <footer>
+    시스템보안개론 제3장 운영체제 보안 · 실전 시뮬레이션 (가상 사례) · 진행 기록은 이 브라우저의 localStorage에만 저장됩니다.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   제3장 운영체제 보안 실전 시뮬레이션
+   가상 사례: 대학 연구실 서버 권한 사고
+   단계 7개 ↔ 3.3 / 3.4 / 3.1 / 3.2 / 3.5 / 3.6 / 3.7
+   ============================================================ */
+var STORAGE_KEY = "syssec-ch3-os-sim-v1";
+var START = { sec: 36, cont: 82, trust: 60 };
+var GAUGE_NAMES = { sec: "보안 수준", cont: "연구 연속성", trust: "신뢰·비용" };
+
+var STAGES = [
+{
+  sec: "3.3 파일 시스템과 접근 권한",
+  tag: "단계 1 · 공유 폴더 권한 과다",
+  title: "「연구자료」 폴더, 누구나 지울 수 있다",
+  situation: [
+    "점검 결과의 첫 줄은 공유 폴더였습니다. Linux 서버의 연구자료 공유 폴더는 소유자·그룹·기타 모두에게 읽기·쓰기·실행이 열려 있고(<span class='mono'>rwxrwxrwx</span>), Windows 쪽 공유 폴더도 「Everyone — 수정 가능」으로 설정되어 있습니다.",
+    "편의를 위해 몇 년 전 열어 둔 설정이 그대로 굳은 것입니다. 지금 상태에서는 연구실 구성원이 아니어도 같은 네트워크에서 접근만 되면 논문 초안과 원본 데이터를 수정하거나 삭제할 수 있고, 누가 바꿨는지 추적도 어렵습니다. 반대로 오늘 당장 전부 잠그면 학회 마감을 앞둔 팀의 작업이 멈춥니다."
+  ],
+  evidence: {
+    title: "증거 카드 1 — 공유 폴더 권한 목록",
+    sub: "점검 도구가 수집한 현재 권한 (가상 데이터)",
+    type: "table",
+    head: ["폴더", "현재 권한", "접근 가능 범위", "문제"],
+    rows: [
+      ["연구자료 (Linux 서버)", "<span class='mono'>rwxrwxrwx</span> (777)", "서버에 닿는 모든 계정", "<span class='pill bad'>누구나 수정·삭제</span>"],
+      ["논문초안 (Windows 공유)", "Everyone: 수정", "같은 네트워크 전체", "<span class='pill bad'>외부자도 수정 가능</span>"],
+      ["원본데이터 (Linux 서버)", "<span class='mono'>rwxrwxr-x</span> (775)", "연구실 그룹 + 기타 읽기", "<span class='pill warn'>기타 읽기 과다</span>"],
+      ["개인백업 (Windows 공유)", "본인만: 모든 권한", "소유자 본인", "<span class='pill ok'>적정</span>"]
+    ],
+    note: "권한 판정은 소유자 → 그룹 → 기타 순으로 적용됩니다. 「기타」에 쓰기가 열려 있으면 그룹을 아무리 잘 나눠도 의미가 없습니다."
+  },
+  question: "공유 폴더 권한을 어떻게 조정하시겠습니까?",
+  choices: [
+    {
+      title: "백업 후 그룹별로 최소 권한으로 재설계하고 공지한다",
+      desc: "스냅샷을 남긴 뒤 연구진 그룹은 읽기·쓰기, 조교·방문 연구원은 읽기만, 그 외는 접근 없음으로 ACL을 다시 짜고, 변경 내용과 예외 신청 창구를 공지합니다.",
+      quality: 3, delta: { sec: 10, cont: -1, trust: 5 },
+      result: "변경 직후 두 명이 「폴더가 안 보인다」고 문의했지만, 예외 창구로 빠르게 조정됐습니다. 원본데이터의 기타 읽기도 함께 제거되어, 이제 폴더마다 「누가 무엇을 할 수 있는지」를 표로 설명할 수 있게 됐습니다.",
+      explain: "파일 권한의 핵심은 최소 권한입니다. 소유자·그룹·기타 모델과 ACL을 이용해 업무에 필요한 범위만 허용하면, 실수나 계정 탈취가 있어도 피해 범위가 그 그룹 안으로 제한됩니다. 백업과 공지, 예외 창구가 함께 있어야 보안 조치가 연구를 방해하지 않습니다."
+    },
+    {
+      title: "오늘 즉시 전부 잠그고 소유자 본인만 접근하게 한다",
+      desc: "가장 안전한 상태로 만들겠다는 판단으로, 모든 공유 폴더를 소유자 전용으로 바꾸고 공지는 나중에 합니다.",
+      quality: 1, delta: { sec: 8, cont: -16, trust: -10 },
+      result: "보안 점검표는 깨끗해졌지만, 마감 팀이 공유 폴더를 쓰지 못해 개인 메일과 USB로 파일을 주고받기 시작했습니다. 통제 밖으로 나간 사본이 오히려 새로운 위험이 됐고, 교수님께 항의가 들어왔습니다.",
+      explain: "권한을 과하게 조이면 사용자는 우회 경로를 만듭니다. 보안 수준 숫자만 오르고 실제 데이터는 관리 밖으로 흩어지는 전형적인 실패입니다. 차단이 필요하면 기간·범위를 알리고 대체 수단을 함께 제공해야 합니다.",
+      recover: "회복 방법: 다음 단계들에서 그룹 단위 권한과 예외 절차를 마련하면 연속성과 신뢰를 되찾을 수 있습니다."
+    },
+    {
+      title: "폴더 이름을 바꾸고 숨김 속성만 걸어 둔다",
+      desc: "권한은 그대로 두고, 눈에 띄지 않게 이름과 표시만 바꿉니다.",
+      quality: 0, delta: { sec: -6, cont: 2, trust: -4 },
+      result: "화면에서는 폴더가 사라졌지만 권한은 그대로입니다. 경로를 아는 사람이나 점검 도구 앞에서는 아무것도 달라지지 않았고, 다음 점검에서 같은 지적이 반복됐습니다.",
+      explain: "숨기는 것은 접근 통제가 아닙니다. 운영체제가 판정하는 것은 이름이 아니라 권한 비트와 ACL입니다. 「보이지 않으니 안전하다」는 착각이 권한 과다를 오래 방치하게 만드는 원인입니다.",
+      recover: "회복 방법: 이후 단계에서 계정과 서비스를 정리할 때 이 폴더 권한도 함께 최소 권한으로 되돌릴 수 있습니다."
+    },
+    {
+      title: "학회 마감이 끝날 때까지 현 상태를 유지한다",
+      desc: "지금 건드리면 사고가 난다며, 학기 말 점검 때까지 권한 조정을 미룹니다.",
+      quality: 0, delta: { sec: -10, cont: 3, trust: -8 },
+      result: "마감은 무사히 넘겼지만, 그 사이 누군가 실수로 원본데이터 하위 폴더를 통째로 덮어썼습니다. 누구나 쓸 수 있었고 기록도 없어, 누가 언제 바꿨는지 끝내 확인하지 못했습니다.",
+      explain: "권한 과다는 「아직 사고가 없었다」는 이유로 유지되기 쉽지만, 피해는 예고 없이 옵니다. 특히 쓰기 권한이 넓으면 기밀성뿐 아니라 무결성과 책임 추적성까지 함께 무너집니다.",
+      recover: "회복 방법: 남은 단계에서 계정·로그·패치를 바로잡으면 피해 확산을 막고 신뢰를 일부 되돌릴 수 있습니다."
+    }
+  ]
+},
+{
+  sec: "3.4 사용자·그룹·관리자 권한",
+  tag: "단계 2 · 관리자 승격 남용과 계정 정리",
+  title: "전원이 관리자, 졸업생 계정도 살아 있다",
+  situation: [
+    "계정 현황을 열어 보니 더 심각합니다. 구성원 전원이 제한 없이 관리자 권한으로 승격할 수 있고, 모두가 비밀번호를 아는 공용 관리자 계정이 서버와 워크스테이션에 공통으로 쓰입니다. Windows 쪽은 UAC(사용자 계정 컨트롤) 알림이 꺼져 있어 프로그램이 조용히 관리자 권한을 얻을 수 있습니다.",
+    "2년 전 졸업한 연구원 3명의 계정도 여전히 활성화되어 있습니다. 「혹시 자료를 찾을까 봐」 남겨 둔 것입니다. 이 상태에서는 어떤 작업이 누구의 것인지 구분할 수 없고, 악성 프로그램 하나가 실행되면 곧바로 시스템 전체 권한을 쥡니다."
+  ],
+  evidence: {
+    title: "증거 카드 2 — 계정 및 승격 현황",
+    sub: "서버·워크스테이션 계정 점검 요약 (가상 데이터)",
+    type: "table",
+    head: ["항목", "현재 상태", "판정"],
+    rows: [
+      ["공용 관리자 계정", "전 구성원이 비밀번호 공유, 서버·PC 공통", "<span class='pill bad'>책임 추적 불가</span>"],
+      ["sudo 승격 (Linux)", "구성원 전원, 명령 범위 제한 없음, 로그 미확인", "<span class='pill bad'>승격 남용 가능</span>"],
+      ["UAC (Windows)", "12대 중 9대에서 알림 끔", "<span class='pill warn'>조용한 권한 상승</span>"],
+      ["졸업생 계정", "졸업 후 2년 지난 계정 3개 활성", "<span class='pill bad'>휴면 계정 방치</span>"],
+      ["개인 계정", "전원 보유, 평소 작업에 사용 중", "<span class='pill ok'>분리 기반 있음</span>"]
+    ],
+    note: "일반 계정으로 평소 작업하고 필요할 때만 승격하는 것이 원칙입니다. 승격 자체보다 「누가, 언제, 무엇을」 했는지 남는지가 중요합니다."
+  },
+  question: "계정과 관리자 승격을 어떻게 정리하시겠습니까?",
+  choices: [
+    {
+      title: "개인 계정 원칙으로 전환하고 승격에 범위와 기록을 건다",
+      desc: "공용 관리자 계정을 폐지하고, sudo는 지정 그룹만·필요한 명령 범위에서·로그를 남기며 쓰게 합니다. UAC를 켜고, 졸업생 계정은 자료 이관 후 비활성화합니다.",
+      quality: 3, delta: { sec: 9, cont: -1, trust: 5 },
+      result: "처음 며칠은 「설치가 안 된다」는 문의가 늘었지만, 승격 절차가 안내문으로 정리되자 금방 익숙해졌습니다. 이제 관리자 작업은 전부 개인 계정 이름으로 기록에 남고, 졸업생 자료도 후임 계정으로 안전하게 넘어갔습니다.",
+      explain: "일반 사용자와 관리자 계정의 분리는 운영체제 보안의 기본입니다. UAC와 sudo는 「승격을 막는 장치」가 아니라 「승격을 의식적인 행동으로 만들고 기록하는 장치」입니다. 휴면 계정 정리는 계정 생애주기 관리의 핵심입니다."
+    },
+    {
+      title: "공용 관리자 비밀번호만 길고 복잡하게 바꿔 공유한다",
+      desc: "계정 구조는 그대로 두고, 공유 비밀번호를 강화해 새 비밀번호를 구성원에게 다시 알립니다.",
+      quality: 0, delta: { sec: -4, cont: 2, trust: -3 },
+      result: "비밀번호는 강해졌지만 여전히 모두가 압니다. 한 명이 메모를 흘리거나 퇴사하면 전부를 다시 바꿔야 하고, 관리자 작업이 누구의 것인지 여전히 알 수 없습니다.",
+      explain: "공유 계정의 문제는 비밀번호 강도가 아니라 책임 추적성의 부재입니다. 인증은 「누구인지」를 가려야 의미가 있는데, 공용 계정은 그 전제를 무너뜨립니다.",
+      recover: "회복 방법: 뒤 단계의 로그·감사 정비와 함께 개인 계정 전환을 다시 추진하면 추적성을 되살릴 수 있습니다."
+    },
+    {
+      title: "전원의 관리자 권한을 회수하고 관리자 1명만 모든 작업을 대행한다",
+      desc: "승격 남용을 원천 차단하겠다며, 설치·설정 변경을 전부 당신 한 사람이 처리하게 합니다.",
+      quality: 1, delta: { sec: 7, cont: -14, trust: -8 },
+      result: "권한은 통제됐지만 당신이 병목이 됐습니다. 출장 중에는 아무도 장비를 설정하지 못했고, 급한 팀은 개인 노트북으로 연구를 옮겨 가기 시작했습니다.",
+      explain: "최소 권한은 「아무에게도 주지 않는 것」이 아니라 「업무에 필요한 사람에게, 필요한 범위만, 기록과 함께 주는 것」입니다. 대행 구조는 가용성과 신뢰를 함께 깎습니다.",
+      recover: "회복 방법: 지정 그룹에 범위 제한 승격을 허용하는 방식으로 완화하면 병목을 풀 수 있습니다."
+    },
+    {
+      title: "졸업생 계정만 삭제하고 나머지는 그대로 둔다",
+      desc: "가장 눈에 띄는 휴면 계정만 정리하고, 승격 구조는 손대지 않습니다.",
+      quality: 2, delta: { sec: 4, cont: -1, trust: 1 },
+      result: "휴면 계정 위험은 사라졌습니다. 그러나 공용 관리자 계정과 무제한 승격이 남아 있어, 점검팀은 「절반의 조치」라고 평가했습니다.",
+      explain: "휴면 계정 정리는 꼭 필요하지만 충분하지 않습니다. 승격 남용이 남아 있으면 일반 계정 하나가 뚫리는 순간 시스템 전체가 열립니다. 부분 조치는 우선순위를 정해 단계적으로 이어져야 합니다."
+    }
+  ]
+},
+{
+  sec: "3.1 커널과 시스템 호출",
+  tag: "단계 3 · 커널 취약점과 패치 지연",
+  title: "커널 보안 업데이트, 8개월째 재부팅을 미루는 중",
+  situation: [
+    "Linux 서버의 커널 보안 업데이트가 8개월째 적용되지 않았습니다. 최근 공지된 취약점은 일반 사용자 권한의 프로그램이 커널의 결함을 이용해 관리자 권한까지 올라갈 수 있는 유형으로, 앞 단계에서 정리한 권한 구조를 아래에서부터 무너뜨릴 수 있습니다.",
+    "문제는 패치에 재부팅이 필요하다는 점입니다. 서버에서는 3주째 이어지는 데이터 수집 실험이 돌고 있고, 중단하면 그 구간 데이터가 비게 됩니다. 커널은 모든 프로그램의 자원 접근을 중재하는 최상위 권한의 층이라, 이곳의 결함은 파일 권한이나 계정 분리만으로 막을 수 없습니다."
+  ],
+  evidence: {
+    title: "증거 카드 3 — 커널 패치 현황과 서버 가동 상태",
+    sub: "보안 공지 요약 및 운영 현황 (가상 데이터)",
+    type: "table",
+    head: ["항목", "내용", "판정"],
+    rows: [
+      ["커널 보안 업데이트", "8개월간 미적용, 누적 보안 수정 다수", "<span class='pill bad'>패치 지연</span>"],
+      ["최근 공지 취약점", "일반 권한 → 관리자 권한 상승 가능 유형", "<span class='pill bad'>권한 경계 붕괴</span>"],
+      ["적용 조건", "패치 후 재부팅 필요", "<span class='pill warn'>일정 조율 필요</span>"],
+      ["서버 가동 현황", "데이터 수집 실험 3주차, 중단 시 구간 손실", "<span class='pill warn'>연속성 민감</span>"],
+      ["백업 상태", "시스템 설정 백업 있음, 복원 연습은 미실시", "<span class='pill warn'>검증 부족</span>"]
+    ],
+    note: "응용 프로그램은 파일을 직접 만지지 못하고 시스템 호출로 커널에 부탁합니다. 그래서 커널 취약점은 모든 보호 메커니즘의 토대를 흔듭니다."
+  },
+  question: "커널 패치와 재부팅을 어떻게 처리하시겠습니까?",
+  choices: [
+    {
+      title: "위험을 평가해 점검 창구를 잡고, 그전까지 임시 완화를 건다",
+      desc: "실험팀과 조율해 수집 구간 사이의 점검 창구에 백업·패치·재부팅을 예약하고, 그전까지 서버 로그인 범위를 축소하고 승격 로그를 집중 확인합니다.",
+      quality: 3, delta: { sec: 9, cont: -2, trust: 4 },
+      result: "점검 창구에서 패치와 재부팅이 무사히 끝났고, 수집 데이터 손실은 없었습니다. 임시 완화 기간 동안 승격 시도 기록도 깨끗해, 「미루는 것」과 「계획하고 미루는 것」의 차이를 구성원 모두가 확인했습니다.",
+      explain: "패치 관리는 속도만이 아니라 절차입니다. 위험 평가 → 일정 조율 → 백업 → 적용 → 검증의 흐름과, 적용 전까지의 임시 완화(접근 축소·모니터링 강화)가 함께 있어야 합니다. 커널처럼 권한 경계의 토대인 층일수록 우선순위가 높습니다."
+    },
+    {
+      title: "지금 즉시 강제 재부팅해 패치부터 적용한다",
+      desc: "위험을 하루라도 줄이겠다며, 실험팀 공지 없이 서버를 재부팅합니다.",
+      quality: 1, delta: { sec: 8, cont: -15, trust: -9 },
+      result: "커널은 최신이 됐지만 3주치 수집 구간의 일부가 비었고, 실험팀은 재실험 일정을 다시 짜야 했습니다. 「보안 때문에 연구가 망가졌다」는 인식이 남아 이후 조치에도 협조가 줄었습니다.",
+      explain: "긴급 패치가 필요한 상황도 있지만, 공지 없는 강행은 가용성과 신뢰를 대가로 치릅니다. 실제 침해 징후가 없는 상태에서는 짧은 조율로 같은 보안 효과를 훨씬 싸게 얻을 수 있었습니다.",
+      recover: "회복 방법: 이후 변경부터 사전 공지와 일정 조율을 지키면 신뢰를 점차 되돌릴 수 있습니다."
+    },
+    {
+      title: "실험이 끝날 때까지 무기한 연기한다",
+      desc: "재부팅 부담을 이유로, 종료 시점이 정해지지 않은 실험이 끝날 때까지 패치를 미룹니다.",
+      quality: 0, delta: { sec: -10, cont: 3, trust: -6 },
+      result: "실험은 이어졌지만, 일반 계정 하나로 관리자 권한까지 닿을 수 있는 문이 계속 열려 있었습니다. 앞 단계에서 세운 계정 분리의 의미가 크게 약해졌습니다.",
+      explain: "권한 상승 취약점은 최소 권한 구조 전체를 우회합니다. 「언젠가」는 계획이 아니며, 연기에는 반드시 기한과 임시 완화가 붙어야 합니다.",
+      recover: "회복 방법: 마지막 단계의 하드닝 계획에서 커널 패치를 최우선으로 다시 올리면 만회할 수 있습니다."
+    },
+    {
+      title: "커널은 건드리지 않고 백신 프로그램만 설치한다",
+      desc: "재부팅 없이 할 수 있는 조치라며, 서버에 백신만 추가합니다.",
+      quality: 0, delta: { sec: -7, cont: -1, trust: -4 },
+      result: "백신은 설치됐지만 커널 결함은 그대로입니다. 권한 상승 경로는 백신 검사 대상이 아니어서, 점검표의 커널 항목은 여전히 빨간색입니다.",
+      explain: "보호 수단은 계층이 맞아야 효과가 있습니다. 커널 취약점은 커널 패치로, 파일 권한은 ACL로 막는 것이 원칙입니다. 다른 층의 도구로 대신하면 안심만 늘고 위험은 남습니다.",
+      recover: "회복 방법: 하드닝 단계에서 패치 우선순위를 다시 세울 때 커널 항목을 맨 앞에 두세요."
+    }
+  ]
+},
+{
+  sec: "3.2 프로세스 격리와 자원 보호",
+  tag: "단계 4 · 프로세스 격리",
+  title: "데이터 수집 프로그램이 관리자 권한으로 돌고 있다",
+  situation: [
+    "서버에서 상시 실행되는 데이터 수집 프로그램이 관리자(root) 권한으로 동작하고 있습니다. 몇 년 전 「권한 오류가 나서」 그렇게 띄운 뒤 아무도 손대지 않았습니다. 이 프로그램과 통신하는 내부 연결 통로(IPC 소켓)도 서버의 모든 계정이 접근할 수 있게 열려 있습니다.",
+    "프로세스는 각자 분리된 주소 공간에서 실행되지만, 관리자 권한 프로세스는 그 격리의 예외에 가깝습니다. 수집 프로그램에 결함이 있거나 입력 데이터가 오염되면, 피해가 프로그램 하나를 넘어 시스템 전체로 번질 수 있습니다."
+  ],
+  evidence: {
+    title: "증거 카드 4 — 실행 중 프로세스와 통신 통로",
+    sub: "서버 프로세스 점검 요약 (가상 데이터)",
+    type: "table",
+    head: ["프로세스 / 통로", "실행 권한", "접근 범위", "판정"],
+    rows: [
+      ["데이터 수집 프로그램", "관리자(root)", "상시 실행, 외부 장비 입력 수신", "<span class='pill bad'>과다 권한</span>"],
+      ["수집 IPC 소켓", "—", "서버의 모든 계정 접근 가능", "<span class='pill bad'>통로 무제한</span>"],
+      ["분석 스크립트 실행 환경", "실행자 계정", "격리 없이 서버에서 직접 실행", "<span class='pill warn'>샌드박스 없음</span>"],
+      ["웹 대시보드", "전용 서비스 계정", "읽기 전용 데이터만 접근", "<span class='pill ok'>적정</span>"]
+    ],
+    note: "격리의 목적은 「한 프로세스의 사고가 다른 프로세스와 시스템으로 번지지 않게」 하는 것입니다. 실행 권한과 IPC 접근 범위가 그 경계를 정합니다."
+  },
+  question: "수집 프로그램의 실행 구조를 어떻게 바꾸시겠습니까?",
+  choices: [
+    {
+      title: "전용 서비스 계정으로 권한을 낮추고 통로와 실행 환경을 격리한다",
+      desc: "수집 전용 계정을 만들어 필요한 파일·장치만 허용하고, IPC 소켓은 지정 그룹만 접근하게 하며, 분석 스크립트는 격리된 실행 환경에서 돌리도록 테스트 후 전환합니다.",
+      quality: 3, delta: { sec: 8, cont: -1, trust: 4 },
+      result: "전환 과정에서 장치 접근 권한 하나를 빠뜨려 반나절 수집이 멈췄지만, 테스트 환경에서 먼저 발견되어 실제 데이터 손실은 없었습니다. 이제 수집 프로그램이 잘못 동작해도 피해는 전용 계정의 범위 안에 머뭅니다.",
+      explain: "프로세스 격리는 주소 공간 분리만으로 완성되지 않습니다. 실행 계정의 권한, IPC 통로의 접근 범위, 샌드박스 적용이 함께 경계를 만듭니다. 서비스 계정은 사람 계정과 분리해 최소 권한으로 운영하는 것이 원칙입니다."
+    },
+    {
+      title: "관리자 권한은 유지하고 프로그램 이름과 포트만 바꾼다",
+      desc: "눈에 띄지 않게 표시만 바꾸고 실행 구조는 그대로 둡니다.",
+      quality: 0, delta: { sec: -8, cont: 1, trust: -3 },
+      result: "이름은 바뀌었지만 권한은 그대로입니다. 수집 프로그램이 오염된 입력을 처리하는 순간, 여전히 시스템 전체 권한으로 동작합니다.",
+      explain: "격리는 표시가 아니라 권한 경계의 문제입니다. 관리자 권한 프로세스는 주소 공간이 분리되어 있어도 시스템 자원에 폭넓게 닿을 수 있어, 결함의 파급 범위가 가장 큽니다.",
+      recover: "회복 방법: 하드닝 단계에서 서비스 계정 전환을 포함시키면 이 위험을 뒤늦게라도 줄일 수 있습니다."
+    },
+    {
+      title: "수집 프로그램을 종료하고 수작업으로 전환한다",
+      desc: "위험한 자동 수집을 멈추고, 구성원이 직접 데이터를 옮기는 방식으로 바꿉니다.",
+      quality: 1, delta: { sec: 6, cont: -16, trust: -7 },
+      result: "위험한 프로세스는 사라졌지만, 야간·주말 데이터가 비기 시작했고 수작업 복사 과정에서 파일이 뒤섞이는 실수도 생겼습니다.",
+      explain: "기능을 없애는 것은 격리가 아닙니다. 필요한 서비스는 최소 권한과 격리로 안전하게 유지하는 것이 운영체제 보안의 방향입니다. 수작업 전환은 가용성과 무결성을 함께 해칩니다.",
+      recover: "회복 방법: 전용 계정으로 수집 프로그램을 되살리면 연속성을 회복할 수 있습니다."
+    },
+    {
+      title: "서버 방화벽만 강화하고 내부 구조는 그대로 둔다",
+      desc: "외부에서 서버로 들어오는 연결을 더 엄격히 막는 것으로 조치를 마칩니다.",
+      quality: 2, delta: { sec: 3, cont: -1, trust: 0 },
+      result: "외부 노출은 줄었지만, 서버 내부 계정 누구나 IPC 통로에 닿고 수집 프로그램이 관리자 권한인 구조는 그대로입니다. 내부에서 시작되는 사고에는 여전히 취약합니다.",
+      explain: "네트워크 경계 방어는 필요하지만 프로세스 격리를 대신하지 못합니다. 이미 내부에 있는 계정과 프로그램 사이의 경계는 실행 권한과 IPC 통제로 따로 세워야 합니다."
+    }
+  ]
+},
+{
+  sec: "3.5 Windows 보안 구조",
+  tag: "단계 5 · Windows 워크스테이션 정비",
+  title: "워크스테이션 12대, 설정이 제각각이다",
+  situation: [
+    "Windows 워크스테이션 12대는 각자 다른 시기에 설치되어 설정이 제각각입니다. 로컬 관리자 그룹에는 졸업생을 포함해 9명이 들어 있고, 그룹 정책(Group Policy)은 적용된 적이 없으며, 4대는 Defender 실시간 보호가 꺼져 있습니다. 공용 계정으로 로그인해 쓰는 PC도 3대 있습니다.",
+    "Windows에서는 로그인할 때 발급되는 접근 토큰에 사용자 SID와 소속 그룹이 담기고, 파일·폴더 접근은 이 토큰과 ACL을 대조해 판정합니다. 즉 로컬 관리자 그룹에 누가 들어 있는지가 곧 그 PC의 보안 수준입니다. 설정을 PC마다 손으로 맞추는 방식으로는 이 상태를 유지할 수 없습니다."
+  ],
+  evidence: {
+    title: "증거 카드 5 — Windows 워크스테이션 점검표",
+    sub: "12대 전수 점검 요약 (가상 데이터)",
+    type: "table",
+    head: ["점검 항목", "현재 상태", "판정"],
+    rows: [
+      ["로컬 관리자 그룹", "졸업생 포함 9명 등록", "<span class='pill bad'>관리자 과다</span>"],
+      ["그룹 정책", "미적용, PC마다 수동 설정", "<span class='pill warn'>기준 없음</span>"],
+      ["Defender 실시간 보호", "12대 중 4대 꺼짐", "<span class='pill bad'>보호 공백</span>"],
+      ["공용 로그인 계정", "3대에서 공동 사용", "<span class='pill warn'>추적 불가</span>"],
+      ["자동 업데이트", "대부분 켜짐, 재시작 미뤄진 PC 2대", "<span class='pill warn'>일부 지연</span>"]
+    ],
+    note: "접근 토큰에 담긴 SID와 그룹 정보가 ACL 판정의 기준입니다. 그룹 멤버십 정리가 곧 권한 정비입니다."
+  },
+  question: "Windows 워크스테이션을 어떻게 정비하시겠습니까?",
+  choices: [
+    {
+      title: "그룹 정책 베이스라인을 만들어 시범 적용 후 확대한다",
+      desc: "Defender 켜기, UAC, 화면 잠금, 업데이트를 담은 그룹 정책 기준을 세우고 2대에 먼저 적용해 확인한 뒤 전체로 넓힙니다. 로컬 관리자는 필요한 인원으로 줄이고 공용 계정은 개인 계정으로 전환합니다.",
+      quality: 3, delta: { sec: 8, cont: -1, trust: 5 },
+      result: "시범 적용에서 장비 제어 프로그램 하나가 정책과 충돌해 예외를 조정했고, 덕분에 전체 확대는 매끄러웠습니다. 이제 새 PC가 들어와도 같은 기준으로 자동 설정됩니다.",
+      explain: "그룹 정책은 설정을 「사람의 기억」이 아니라 「시스템의 기준」으로 만드는 도구입니다. SID·접근 토큰 기반 판정에서는 그룹 멤버십이 곧 권한이므로, 로컬 관리자 축소와 정책 일원화가 함께 가야 합니다. 시범 적용은 부작용을 싸게 발견하는 방법입니다."
+    },
+    {
+      title: "12대를 한꺼번에 초기화해 새로 설치한다",
+      desc: "설정을 통일하겠다며, 전 PC를 같은 날 초기화하고 다시 설치합니다.",
+      quality: 1, delta: { sec: 7, cont: -18, trust: -10 },
+      result: "설정은 깨끗해졌지만, 백업되지 않은 분석 설정과 장비 드라이버가 사라져 복구에 며칠이 걸렸습니다. 마감 팀의 작업이 멈췄고 불만이 크게 쌓였습니다.",
+      explain: "초기화는 기준을 세우는 방법이 아니라 상태를 지우는 방법입니다. 그룹 정책 같은 선언적 기준이 없으면, 시간이 지나면 설정은 다시 제각각으로 흩어집니다.",
+      recover: "회복 방법: 지금부터라도 정책 베이스라인을 문서화하면 같은 혼란의 반복을 막을 수 있습니다."
+    },
+    {
+      title: "Defender만 켜고 나머지는 다음에 본다",
+      desc: "가장 눈에 띄는 실시간 보호 꺼짐만 해결하고 종료합니다.",
+      quality: 2, delta: { sec: 4, cont: 0, trust: 1 },
+      result: "보호 공백 하나는 메웠지만 로컬 관리자 9명과 공용 계정은 그대로입니다. 다음 점검에서도 같은 항목이 지적될 것입니다.",
+      explain: "Defender는 중요한 층이지만, 관리자 권한이 넓게 퍼진 상태에서는 악성 프로그램이 보호 설정을 바꿀 수도 있습니다. 부분 조치는 전체 계획 안에서 순서가 정해져야 합니다."
+    },
+    {
+      title: "연구 편의가 우선이라며 현 상태를 유지하고 주의만 당부한다",
+      desc: "설정을 건드리지 않고, 구성원에게 조심해 달라는 공지만 보냅니다.",
+      quality: 0, delta: { sec: -10, cont: 3, trust: -7 },
+      result: "공지는 읽혔지만 설정은 그대로입니다. 실시간 보호가 꺼진 PC에서 출처 불명 파일이 실행될 뻔한 일이 생겼고, 그제야 모두가 심각성을 체감했습니다.",
+      explain: "주의 당부는 기술적 통제를 대신하지 못합니다. 운영체제가 제공하는 정책·보호 기능은 켜져 있을 때만 작동하며, 사람의 주의력은 가장 약한 층입니다.",
+      recover: "회복 방법: 마지막 하드닝 단계에서 Windows 기준을 포함해 한 번에 정비할 수 있습니다."
+    }
+  ]
+},
+{
+  sec: "3.6 Linux 보안 구조",
+  tag: "단계 6 · Linux 서버 로그와 강제 접근 제어",
+  title: "로그가 없어서, 무슨 일이 있었는지 모른다",
+  situation: [
+    "Linux 서버를 들여다보니 SELinux는 「허용 모드(permissive)」로 사실상 강제력이 없고, 감사 로그를 남기는 auditd는 중지되어 있습니다. 일반 로그도 3일치만 남아 있어, 지난주 승격 기록을 확인할 수 없습니다. 원격 접속(SSH)은 관리자 계정으로 직접 로그인이 허용되어 있고, 실패한 로그인 시도가 밤사이 수백 건 쌓여 있습니다.",
+    "Linux의 파일 권한 체계는 소유자·그룹·기타로 판정하지만, SELinux 같은 강제 접근 제어(MAC)는 그 위에 정책 기반의 또 다른 경계를 얹습니다. 그리고 어떤 경계든, 기록이 없으면 사고가 나도 경로를 재구성할 수 없습니다."
+  ],
+  evidence: {
+    title: "증거 카드 6 — Linux 서버 보안 설정 요약",
+    sub: "서버 설정 점검 결과 (가상 데이터)",
+    type: "log",
+    lines: [
+      "SELinux 상태        : permissive (위반해도 기록만, 차단 없음)",
+      "auditd 감사 서비스  : 중지됨 (승격·권한 변경 기록 없음)",
+      "로그 보관 기간      : 3일 (지난주 기록 확인 불가)",
+      "SSH 관리자 직접 로그인: 허용",
+      "SSH 로그인 실패     : 지난밤 412건 (출처 다양)",
+      "파일 권한 체계      : 소유자·그룹·기타 기준 적용 중"
+    ],
+    note: "기록이 없으면 「사고가 없었다」와 「사고를 모른다」를 구분할 수 없습니다. 감사와 로그 보존은 탐지와 책임 추적의 전제입니다."
+  },
+  question: "Linux 서버의 기록과 접근 경계를 어떻게 세우시겠습니까?",
+  choices: [
+    {
+      title: "감사·로그를 먼저 켜고, 강제 접근 제어는 단계적으로 강화한다",
+      desc: "auditd를 활성화하고 로그 보관 기간을 늘려 별도 위치에 사본을 남깁니다. SSH는 개인 계정+키 인증으로 바꾸고 관리자 직접 로그인을 막으며, SELinux는 위반 기록을 분석해 정책을 다듬은 뒤 강제 모드로 전환합니다.",
+      quality: 3, delta: { sec: 9, cont: -1, trust: 5 },
+      result: "로그를 켜자마자 밤사이 로그인 실패의 출처 패턴이 보이기 시작했고, SELinux 위반 기록 분석으로 수집 프로그램 정책 두 건을 미리 다듬어 강제 모드 전환이 무중단으로 끝났습니다.",
+      explain: "강제 접근 제어(MAC)는 임의적 접근 제어(DAC) 위에 정책 경계를 더합니다. 다만 정책을 다듬지 않고 강제 모드로 넘기면 정상 서비스가 막히므로, 기록 분석 → 정책 조정 → 강제 전환의 순서가 안전합니다. 감사 로그는 그 모든 판단의 근거입니다."
+    },
+    {
+      title: "SELinux를 지금 즉시 강제 모드로 전환한다",
+      desc: "정책 검토 없이 강제 모드부터 켜서 경계를 세웁니다.",
+      quality: 1, delta: { sec: 7, cont: -13, trust: -8 },
+      result: "수집 프로그램과 공유 폴더 접근이 정책에 막혀 반나절 동안 연구가 멈췄고, 결국 누군가 다시 허용 모드로 되돌려 버렸습니다. 경계는 세워졌다가 더 약한 상태로 무너졌습니다.",
+      explain: "강제 접근 제어는 강력하지만 정책이 업무를 반영하지 못하면 우회와 되돌림을 부릅니다. 보안 설정은 「켜는 것」이 아니라 「유지되는 상태로 만드는 것」이 목표입니다.",
+      recover: "회복 방법: 위반 기록을 분석해 정책을 다듬은 뒤 다시 전환하면 이번에는 유지될 수 있습니다."
+    },
+    {
+      title: "디스크 확보를 위해 오래된 로그를 지우고 보관 기간을 더 줄인다",
+      desc: "로그를 부담으로 보고, 보관량을 최소화합니다.",
+      quality: 0, delta: { sec: -11, cont: 1, trust: -9 },
+      result: "디스크는 가벼워졌지만, 로그인 실패가 누구의 시도였는지, 승격이 언제 있었는지 확인할 방법이 사라졌습니다. 점검팀은 「추적 체계 없음」을 가장 무거운 지적으로 남겼습니다.",
+      explain: "로그 삭제는 사고 대응 능력을 스스로 버리는 일입니다. 로그는 용량 관리의 대상이기 전에 탐지·추적·책임 확인의 근거이며, 보관 기간과 사본 위치를 정해 운영하는 것이 원칙입니다.",
+      recover: "회복 방법: 지금부터라도 감사와 로그 보존을 켜면, 앞으로의 기록은 지킬 수 있습니다."
+    },
+    {
+      title: "SSH 접속 포트 번호만 바꿔 둔다",
+      desc: "로그인 실패를 줄이겠다며 접속 포트만 변경합니다.",
+      quality: 0, delta: { sec: -3, cont: 0, trust: -2 },
+      result: "실패 건수는 잠시 줄었지만, 관리자 직접 로그인과 기록 부재는 그대로입니다. 포트를 아는 상대에게는 아무 장벽도 되지 않습니다.",
+      explain: "포트 변경은 소음을 줄일 뿐 인증 경계를 만들지 못합니다. 개인 계정, 키 인증, 관리자 직접 로그인 차단, 그리고 기록이 실제 통제입니다.",
+      recover: "회복 방법: 하드닝 단계에서 SSH 기준을 다시 세울 때 이 항목을 포함시키세요."
+    }
+  ]
+},
+{
+  sec: "3.7 패치와 시스템 하드닝",
+  tag: "단계 7 · 하드닝 종합 계획",
+  title: "마지막 결정: 한 주의 조치를 기준으로 남길 것인가",
+  situation: [
+    "한 주가 지나며 개별 조치는 어느 정도 진행됐습니다. 남은 것은 누적된 패치 23건, 쓰지 않는데 켜져 있는 서비스와 열린 포트 몇 개, 그리고 「이번 조치가 일회성으로 끝나지 않게 하는 기준」입니다. 학회 마감이 코앞이라 구성원들은 더 이상의 변경을 부담스러워합니다.",
+    "하드닝은 한 번의 대청소가 아니라, 불필요한 서비스를 줄이고 패치 절차와 보안 설정 베이스라인을 정해 점검 도구로 반복 확인하는 운영 습관입니다. 오늘의 결정이 다음 학기의 연구실 상태를 정합니다."
+  ],
+  evidence: {
+    title: "증거 카드 7 — 패치·서비스·점검 현황",
+    sub: "하드닝 점검 도구 결과 요약 (가상 데이터)",
+    type: "table",
+    head: ["항목", "현재 상태", "판정"],
+    rows: [
+      ["대기 중인 보안 패치", "23건 (높음 4건 포함)", "<span class='pill warn'>우선순위 필요</span>"],
+      ["불필요 서비스·포트", "사용 기록 없는 서비스 3개, 열린 포트 2개", "<span class='pill warn'>공격 표면</span>"],
+      ["보안 설정 베이스라인", "문서 없음, 담당자 기억에 의존", "<span class='pill bad'>기준 부재</span>"],
+      ["계정 정기 검토", "절차 없음, 이번에 처음 정리", "<span class='pill warn'>습관화 필요</span>"],
+      ["점검 도구 활용", "이번 점검에서 처음 사용", "<span class='pill warn'>반복 점검 필요</span>"]
+    ],
+    note: "켜져 있는 서비스와 열린 포트는 그 자체로 공격 표면입니다. 쓰지 않는 것은 끄고, 쓰는 것은 패치와 설정으로 관리합니다."
+  },
+  question: "하드닝을 어떤 방식으로 마무리하시겠습니까?",
+  choices: [
+    {
+      title: "우선순위를 정한 단계적 하드닝 계획을 세워 기준 문서로 남긴다",
+      desc: "자산·서비스 목록을 확정해 불필요한 서비스를 끄고, 패치는 위험도 순으로 백업·롤백 계획과 함께 단계 적용합니다. 설정 베이스라인과 계정 검토 주기를 문서화하고, 점검 도구로 정기 확인 일정을 잡습니다.",
+      quality: 3, delta: { sec: 9, cont: -2, trust: 6 },
+      result: "마감 일정과 겹치지 않게 패치가 단계적으로 적용됐고, 베이스라인 문서 덕분에 다음 담당자가 와도 같은 기준을 이어갈 수 있게 됐습니다. 점검 도구 점수도 꾸준히 오르기 시작했습니다.",
+      explain: "패치 관리 절차(평가·우선순위·백업·적용·검증)와 보안 설정 베이스라인, 불필요한 서비스 제거가 하드닝의 세 축입니다. 문서와 정기 점검까지 갖춰야 조치가 「상태」가 아니라 「운영」이 됩니다."
+    },
+    {
+      title: "학회 마감이 끝날 때까지 모든 변경을 연기한다",
+      desc: "부담을 이유로 패치·서비스 정리를 전부 뒤로 미룹니다.",
+      quality: 0, delta: { sec: -10, cont: 4, trust: -8 },
+      result: "마감은 지켰지만, 연기된 패치와 열린 포트는 그대로 남았고 「다음」은 학기가 바뀌며 흐지부지됐습니다. 한 주의 노력이 일회성으로 끝날 위기에 놓였습니다.",
+      explain: "연기 자체가 나쁜 것은 아니지만, 기한과 계획 없는 연기는 방치와 같습니다. 위험도가 높은 패치부터라도 일정을 확정해야 합니다.",
+      recover: "회복 방법: 디브리핑을 보고 다시 도전하면, 단계적 계획으로 균형을 잡는 경로를 확인할 수 있습니다."
+    },
+    {
+      title: "하루에 패치 전부 적용하고 서비스도 일괄 중지한다",
+      desc: "한 번에 끝내겠다며, 테스트 없이 모든 변경을 같은 날 강행합니다.",
+      quality: 1, delta: { sec: 6, cont: -17, trust: -10 },
+      result: "패치 중 하나가 분석 도구와 충돌했고, 중지한 서비스 중 하나는 사실 장비 연동에 쓰이고 있었습니다. 복구에 이틀이 걸렸고 구성원들의 신뢰가 크게 떨어졌습니다.",
+      explain: "하드닝의 속도는 검증 속도를 넘을 수 없습니다. 백업·롤백 계획과 단계 적용이 없는 일괄 변경은 보안 조치 자체가 가용성 사고가 됩니다.",
+      recover: "회복 방법: 롤백으로 되돌린 뒤 우선순위 순서로 다시 적용하면 신뢰를 일부 회복할 수 있습니다."
+    },
+    {
+      title: "점검 점수를 올리기 위해 예외를 대량으로 등록한다",
+      desc: "실제 설정을 바꾸는 대신, 지적 항목 대부분을 「예외 승인」으로 처리해 점수만 맞춥니다.",
+      quality: 0, delta: { sec: -6, cont: 2, trust: -6 },
+      result: "점검표는 초록색이 됐지만 서버 상태는 그대로입니다. 예외 사유를 묻는 질문에 답할 근거도 없어, 다음 점검에서 더 큰 지적을 받았습니다.",
+      explain: "점검 도구는 상태를 비추는 거울이지 목표 자체가 아닙니다. 예외는 사유와 기한, 보완 통제가 있을 때만 의미가 있으며, 점수를 위한 예외는 위험을 숨길 뿐입니다.",
+      recover: "회복 방법: 예외를 실제 조치 계획으로 바꾸는 것부터 다시 시작할 수 있습니다."
+    }
+  ]
+}
+];
+
+var LESSONS = [
+  { title: "최소 권한은 차단이 아니라 설계다",
+    body: "공유 폴더, 승격, 서비스 계정 모두 원리는 같습니다. 업무에 필요한 사람·프로그램에게 필요한 범위만 주고, 공지와 예외 창구를 함께 마련해야 우회 경로가 생기지 않습니다." },
+  { title: "승격은 막는 것이 아니라 기록하는 것이다",
+    body: "UAC와 sudo의 가치는 관리자 작업을 의식적인 행동으로 만들고 누가 했는지 남기는 데 있습니다. 공용 계정은 이 전제를 무너뜨립니다." },
+  { title: "커널과 격리는 모든 권한 구조의 토대다",
+    body: "커널 취약점은 계정 분리를 우회하고, 관리자 권한 프로세스는 격리의 예외가 됩니다. 아래층의 결함은 위층의 설정으로 막을 수 없습니다." },
+  { title: "Windows와 Linux는 같은 목표를 다른 구조로 구현한다",
+    body: "SID·접근 토큰·그룹 정책과 파일 권한·SELinux·auditd는 표현이 달라도 「누가, 무엇에, 어디까지」와 「기록이 남는가」라는 같은 질문에 답합니다." },
+  { title: "패치와 하드닝은 절차와 기준이 있어야 유지된다",
+    body: "위험 평가, 우선순위, 백업·롤백, 베이스라인 문서, 정기 점검이 갖춰질 때 조치가 일회성 청소가 아니라 운영 습관이 됩니다." },
+  { title: "기록이 없으면 사고도, 안전도 증명할 수 없다",
+    body: "로그와 감사는 사고 대응의 근거이자 평소 상태의 증거입니다. 보관 기간과 사본 위치를 정해 운영하는 것이 원칙입니다." }
+];
+
+/* ---------- 상태 관리 ---------- */
+var state = null;
+function freshState(){
+  return { phase: "briefing", stageIdx: 0, gauges: { sec: START.sec, cont: START.cont, trust: START.trust }, history: [], picked: -1 };
+}
+function save(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
+}
+function load(){
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    var s = JSON.parse(raw);
+    if (!s || typeof s.stageIdx !== "number" || !s.gauges || !Array.isArray(s.history)) return null;
+    return s;
+  } catch(e){ return null; }
+}
+function clamp(v){ return Math.max(0, Math.min(100, v)); }
+
+/* ---------- 게이지 표시 ---------- */
+function renderGauges(){
+  ["sec","cont","trust"].forEach(function(k){
+    var v = clamp(Math.round(state.gauges[k]));
+    document.getElementById("val-" + k).textContent = v;
+    var bar = document.getElementById("bar-" + k);
+    bar.firstElementChild.style.width = v + "%";
+    bar.classList.toggle("low", v < 35);
+  });
+}
+
+/* ---------- 화면 전환 ---------- */
+function show(id){
+  ["briefing","stage-card","debrief"].forEach(function(x){
+    document.getElementById(x).classList.toggle("hidden", x !== id);
+  });
+}
+function scrollTopSmooth(){
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- 단계 렌더링 ---------- */
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function renderStage(){
+  var idx = state.stageIdx;
+  var st = STAGES[idx];
+  show("stage-card");
+  document.getElementById("step-label").textContent = "단계 " + (idx + 1) + " / " + STAGES.length;
+  document.getElementById("sec-label").textContent = "제3장 " + st.sec;
+  var dots = document.getElementById("dots");
+  dots.innerHTML = "";
+  STAGES.forEach(function(_, i){
+    var d = document.createElement("i");
+    if (i < idx) d.className = "done";
+    else if (i === idx) d.className = "now";
+    dots.appendChild(d);
+  });
+  document.getElementById("stage-tag").textContent = st.tag;
+  document.getElementById("stage-title").textContent = st.title;
+  document.getElementById("stage-situation").innerHTML =
+    st.situation.map(function(p){ return "<p>" + p + "</p>"; }).join("");
+
+  var ev = st.evidence;
+  document.getElementById("ev-title").textContent = ev.title;
+  document.getElementById("ev-sub").textContent = ev.sub;
+  document.getElementById("ev-note").textContent = ev.note;
+  var body = document.getElementById("ev-body");
+  if (ev.type === "table") {
+    var html = "<div class='table-scroll'><table><thead><tr>" +
+      ev.head.map(function(h){ return "<th>" + esc(h) + "</th>"; }).join("") +
+      "</tr></thead><tbody>" +
+      ev.rows.map(function(r){
+        return "<tr>" + r.map(function(c){ return "<td>" + c + "</td>"; }).join("") + "</tr>";
+      }).join("") +
+      "</tbody></table></div>";
+    body.innerHTML = html;
+  } else {
+    body.innerHTML = "<pre>" + ev.lines.map(esc).join("\n") + "</pre>";
+  }
+
+  document.getElementById("stage-question").textContent = st.question;
+  var box = document.getElementById("choices");
+  box.innerHTML = "";
+  var keys = ["가","나","다","라"];
+  st.choices.forEach(function(ch, ci){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "choice";
+    btn.innerHTML = "<span class='c-head'><span class='c-key'>" + keys[ci] + "</span>" +
+      "<span><span class='c-title'>" + esc(ch.title) + "</span>" +
+      "<span class='c-desc'>" + esc(ch.desc) + "</span></span></span>";
+    btn.addEventListener("click", function(){ pick(ci); });
+    box.appendChild(btn);
+  });
+
+  document.getElementById("feedback").className = "feedback hidden";
+  document.getElementById("feedback").innerHTML = "";
+  document.getElementById("next-row").classList.add("hidden");
+
+  if (state.phase === "feedback" && state.picked >= 0) {
+    applyPickUI(state.picked, false);
+  }
+  renderGauges();
+}
+
+function verdictOf(q){
+  if (q >= 3) return { cls: "good", label: "좋은 판단" };
+  if (q === 2) return { cls: "mid", label: "부분적으로 옳은 판단" };
+  if (q === 1) return { cls: "mid", label: "아쉬운 판단" };
+  return { cls: "bad", label: "위험한 판단" };
+}
+
+function pick(ci){
+  if (state.phase === "feedback") return;
+  var st = STAGES[state.stageIdx];
+  var ch = st.choices[ci];
+  ["sec","cont","trust"].forEach(function(k){
+    state.gauges[k] = clamp(state.gauges[k] + (ch.delta[k] || 0));
+  });
+  state.history[state.stageIdx] = ci;
+  state.picked = ci;
+  state.phase = "feedback";
+  save();
+  applyPickUI(ci, true);
+}
+
+function applyPickUI(ci, animate){
+  var st = STAGES[state.stageIdx];
+  var ch = st.choices[ci];
+  var v = verdictOf(ch.quality);
+  var buttons = document.querySelectorAll("#choices .choice");
+  buttons.forEach(function(b, i){
+    b.disabled = true;
+    if (i === ci) b.classList.add(ch.quality >= 3 ? "picked" : (ch.quality === 0 ? "picked-bad" : "picked-mid"));
+  });
+  var deltas = ["sec","cont","trust"].map(function(k){
+    var d = ch.delta[k] || 0;
+    var cls = d > 0 ? "up" : (d < 0 ? "down" : "flat");
+    var sign = d > 0 ? "+" : "";
+    return "<span class='delta " + cls + "'>" + GAUGE_NAMES[k] + " " + sign + d + "</span>";
+  }).join("");
+
+  var fb = document.getElementById("feedback");
+  fb.className = "feedback " + v.cls;
+  fb.innerHTML =
+    "<h3>" + v.label + " — 선택의 결과</h3>" +
+    "<p>" + esc(ch.result) + "</p>" +
+    "<div class='explain'><strong>해설 · 제3장 " + esc(st.sec) + "</strong><br>" + esc(ch.explain) + "</div>" +
+    (ch.recover ? "<p class='recover'><strong>회복 가능성:</strong> " + esc(ch.recover) + "</p>" : "") +
+    "<div class='delta-row'>" + deltas + "</div>";
+
+  var nextBtn = document.getElementById("btn-next");
+  nextBtn.textContent = (state.stageIdx === STAGES.length - 1) ? "최종 등급과 디브리핑 보기" : "다음 단계로";
+  document.getElementById("next-row").classList.remove("hidden");
+  renderGauges();
+  if (animate) {
+    fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    nextBtn.focus({ preventScroll: true });
+  }
+}
+
+/* ---------- 최종 등급 / 디브리핑 ---------- */
+function gradeOf(score){
+  if (score >= 85) return { letter: "S", title: "모범적인 시스템 관리자",
+    desc: "보안 수준을 크게 끌어올리면서 연구 연속성과 구성원의 신뢰까지 지켰습니다. 최소 권한, 단계적 적용, 기록이라는 원칙이 일관되게 작동한 한 주였습니다." };
+  if (score >= 75) return { letter: "A", title: "균형 잡힌 운영",
+    desc: "대체로 올바른 방향의 결정이 이어졌습니다. 몇몇 지점에서 연속성이나 신뢰를 조금 더 챙기면 모범 수준에 닿을 수 있습니다." };
+  if (score >= 65) return { letter: "B", title: "방향은 맞지만 빈틈이 남음",
+    desc: "부분 조치나 과한 차단이 섞여 있어, 보안·연속성·신뢰 중 하나가 희생됐습니다. 복기 표에서 판정이 아쉬운 단계를 중심으로 다시 살펴보세요." };
+  if (score >= 55) return { letter: "C", title: "위험이 아직 남아 있음",
+    desc: "편의나 속도 쪽으로 기운 결정이 많아 핵심 위험이 해소되지 않았거나, 반대로 과한 통제로 연구가 위축됐습니다. 해설의 원칙을 기준으로 다시 도전해 보세요." };
+  return { letter: "D", title: "재정비가 시급한 상태",
+    desc: "권한 과다와 기록 부재가 그대로 남았거나, 반대로 과한 통제로 연구 연속성과 신뢰가 무너진 상태입니다. 어느 쪽이든 균형이 깨져 있어, 단계별 해설을 읽고 처음부터 다시 진행해 보세요." };
+}
+
+function renderDebrief(){
+  show("debrief");
+  var g = state.gauges;
+  var score = Math.round(g.sec * 0.5 + g.cont * 0.25 + g.trust * 0.25);
+  var gr = gradeOf(score);
+  document.getElementById("grade-letter").textContent = gr.letter;
+  document.getElementById("grade-title").textContent = gr.title;
+  document.getElementById("grade-desc").textContent = gr.desc;
+  document.getElementById("grade-score").textContent = score;
+  document.getElementById("final-sec").textContent = Math.round(g.sec);
+  document.getElementById("final-cont").textContent = Math.round(g.cont);
+  document.getElementById("final-trust").textContent = Math.round(g.trust);
+
+  var good = 0, mid = 0, bad = 0;
+  state.history.forEach(function(ci, i){
+    var q = STAGES[i].choices[ci].quality;
+    if (q >= 3) good++; else if (q === 0) bad++; else mid++;
+  });
+  document.getElementById("debrief-summary").textContent =
+    "일곱 번의 결정 중 좋은 판단 " + good + "회, 아쉬운·부분적 판단 " + mid + "회, 위험한 판단 " + bad + "회였습니다. " +
+    "보안 수준은 " + START.sec + "에서 " + Math.round(g.sec) + "(으)로, 연구 연속성은 " + START.cont + "에서 " + Math.round(g.cont) +
+    "(으)로, 신뢰·비용은 " + START.trust + "에서 " + Math.round(g.trust) + "(으)로 움직였습니다. " +
+    "아래 복기에서 각 선택이 어떤 원칙과 연결되는지 확인하세요.";
+
+  document.getElementById("review-body").innerHTML = STAGES.map(function(st, i){
+    var ch = st.choices[state.history[i]];
+    var v = verdictOf(ch.quality);
+    return "<tr><td>" + (i + 1) + ". " + esc(st.title) + "</td>" +
+      "<td>" + esc(ch.title) + "</td>" +
+      "<td><span class='verdict " + v.cls + "'>" + v.label + "</span></td>" +
+      "<td>" + esc(ch.explain) + "</td></tr>";
+  }).join("");
+
+  var mapping = [
+    ["1", "3.3 파일 시스템과 접근 권한", "소유자·그룹·기타 권한 모델, ACL, 최소 권한"],
+    ["2", "3.4 사용자·그룹·관리자 권한", "계정 분리, UAC·sudo 승격, 서비스 계정, 휴면 계정 정리"],
+    ["3", "3.1 커널과 시스템 호출", "커널의 권한, 시스템 호출 경계, 커널 취약점과 권한 상승"],
+    ["4", "3.2 프로세스 격리와 자원 보호", "주소 공간 분리, IPC 통로 통제, 샌드박스와 전용 서비스 계정"],
+    ["5", "3.5 Windows 보안 구조", "SID·접근 토큰, 그룹 정책 베이스라인, Defender"],
+    ["6", "3.6 Linux 보안 구조", "파일 권한 체계, SELinux 강제 접근 제어, auditd와 로그 보존"],
+    ["7", "3.7 패치와 시스템 하드닝", "패치 관리 절차, 불필요한 서비스 제거, 베이스라인과 점검 도구"]
+  ];
+  document.getElementById("mapping-body").innerHTML = mapping.map(function(r){
+    return "<tr><td>단계 " + r[0] + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td></tr>";
+  }).join("");
+
+  document.getElementById("lessons").innerHTML = LESSONS.map(function(l){
+    return "<div class='lesson'><strong>" + esc(l.title) + "</strong><p>" + esc(l.body) + "</p></div>";
+  }).join("");
+
+  renderGauges();
+}
+
+/* ---------- 진행 제어 ---------- */
+function startOrResume(){
+  if (state.phase === "debrief") { renderDebrief(); }
+  else if (state.phase === "stage" || state.phase === "feedback") { renderStage(); }
+  else {
+    state.phase = "stage"; state.stageIdx = 0; state.picked = -1;
+    save(); renderStage();
+  }
+  scrollTopSmooth();
+}
+function resetAll(toBriefing){
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+  state = freshState();
+  save();
+  renderGauges();
+  updateBriefingButtons();
+  if (toBriefing) { show("briefing"); scrollTopSmooth(); }
+}
+function updateBriefingButtons(){
+  var saved = load();
+  var hasProgress = saved && (saved.phase === "stage" || saved.phase === "feedback" || saved.phase === "debrief") &&
+    (saved.stageIdx > 0 || saved.history.length > 0 || saved.phase === "debrief");
+  document.getElementById("btn-start").textContent = hasProgress ? "이어서 하기" : "시뮬레이션 시작하기";
+  document.getElementById("resume-note").classList.toggle("hidden", !hasProgress);
+}
+
+/* ---------- 초기화 ---------- */
+state = load() || freshState();
+if (state.phase === "debrief" && state.history.length < STAGES.length) state = freshState();
+renderGauges();
+updateBriefingButtons();
+show("briefing");
+
+document.getElementById("btn-start").addEventListener("click", startOrResume);
+document.getElementById("btn-next").addEventListener("click", function(){
+  if (state.stageIdx >= STAGES.length - 1) {
+    state.phase = "debrief"; state.picked = -1; save();
+    renderDebrief(); scrollTopSmooth();
+  } else {
+    state.stageIdx += 1; state.phase = "stage"; state.picked = -1; save();
+    renderStage(); scrollTopSmooth();
+  }
+});
+document.getElementById("btn-restart").addEventListener("click", function(){
+  resetAll(false);
+  state.phase = "stage"; state.stageIdx = 0; save();
+  renderStage(); scrollTopSmooth();
+});
+["btn-reset-brief","btn-reset-stage","btn-reset-final"].forEach(function(id){
+  document.getElementById(id).addEventListener("click", function(){ resetAll(true); });
+});
+</script>
+</body>
+</html>

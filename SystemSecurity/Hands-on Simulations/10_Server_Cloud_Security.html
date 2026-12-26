@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제10장 실전 시뮬레이션 — 공개된 클라우드 스토리지와 운영 환경 총점검</title>
+<style>
+:root{
+  --slate:#1c2430; --slate2:#252f3e; --slate3:#2f3b4d;
+  --emerald:#0e7c66; --emerald2:#12a183; --emerald-bg:#e3f2ee;
+  --amber:#d9930d; --amber-bg:#fdf3dd;
+  --red:#c0392b; --red-bg:#fbeae8;
+  --blue:#2b6cb0; --blue-bg:#e8f0f9;
+  --ink:#1c2430; --muted:#5b6a7a; --line:#d8e0e8; --bg:#eef2f5; --card:#ffffff;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;font-size:16px}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+header{background:linear-gradient(135deg,var(--slate) 0%,var(--slate3) 70%,#14524a 100%);color:#fff;padding:28px 20px 24px}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px}
+.badge{display:inline-block;background:var(--amber);color:#241a02;font-weight:700;font-size:.8rem;padding:3px 12px;border-radius:999px;letter-spacing:.04em}
+.chap{color:#9fd8cb;font-size:.9rem;margin:12px 0 2px;font-weight:600}
+header h1{margin:2px 0 8px;font-size:clamp(1.45rem,4.5vw,2.1rem);line-height:1.3;word-break:keep-all}
+header p{margin:0;color:#cfdae6;max-width:760px}
+main{padding:20px 0 56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-bottom:18px;box-shadow:0 2px 10px rgba(28,36,48,.06)}
+h2{font-size:1.25rem;margin:0 0 12px;color:var(--slate)}
+h3{font-size:1.05rem;margin:18px 0 8px;color:var(--slate)}
+p{margin:8px 0}
+.small{font-size:.9rem;color:var(--muted)}
+.fict{display:inline-block;background:var(--amber-bg);border:1px solid #eed9a4;color:#7a5603;border-radius:8px;padding:6px 12px;font-size:.9rem;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+.info{background:#f4f7fa;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.info b{color:var(--emerald)}
+ul{margin:8px 0;padding-left:22px}
+li{margin:4px 0}
+.btn{display:inline-block;border:none;border-radius:10px;padding:13px 24px;font-size:1rem;font-weight:700;background:var(--emerald);color:#fff;min-height:48px}
+.btn:hover{background:var(--emerald2)}
+.btn.secondary{background:#fff;color:var(--slate);border:1.5px solid var(--line)}
+.btn.secondary:hover{border-color:var(--emerald);color:var(--emerald)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+/* gauges */
+#gauges{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);padding:10px 0;backdrop-filter:blur(4px)}
+.gauge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:640px){.gauge-grid{grid-template-columns:1fr;gap:6px}}
+.gauge label{display:flex;justify-content:space-between;font-size:.85rem;font-weight:700;color:var(--slate)}
+.gauge label span:last-child{font-variant-numeric:tabular-nums}
+.bar{height:12px;background:#e2e9f0;border-radius:999px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .6s ease,background .6s ease}
+.g-sec i{background:linear-gradient(90deg,var(--emerald),var(--emerald2))}
+.g-cont i{background:linear-gradient(90deg,var(--blue),#4a90c4)}
+.g-trust i{background:linear-gradient(90deg,var(--amber),#eab54d)}
+.bar i.low{background:linear-gradient(90deg,var(--red),#e06a5b)!important}
+.progress{height:8px;background:#e2e9f0;border-radius:999px;overflow:hidden;margin:6px 0 2px}
+.progress i{display:block;height:100%;background:var(--slate3);transition:width .5s ease}
+.stepmeta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:.88rem;color:var(--muted);font-weight:600}
+.sectag{background:var(--emerald-bg);color:var(--emerald);border-radius:999px;padding:2px 11px;font-weight:700}
+/* evidence */
+.evidence{border:1.5px dashed #b9c7d4;border-radius:12px;background:#f8fafc;padding:16px;margin:16px 0}
+.evidence h3{margin-top:0;display:flex;align-items:center;gap:8px}
+.evidence h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--amber);flex:none}
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.ev{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 13px;overflow-wrap:anywhere}
+.ev .k{font-size:.78rem;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.ev .v{font-weight:600;margin-top:2px}
+.ev .v.bad{color:var(--red)} .ev .v.warn{color:#9a6a05} .ev .v.good{color:var(--emerald)}
+.mono{font-family:Consolas,"D2Coding",monospace;font-size:.9rem;background:var(--slate);color:#c9f2e4;border-radius:10px;padding:13px 15px;overflow-x:auto;white-space:pre;line-height:1.55;margin-top:12px}
+/* choices */
+.choices{display:grid;gap:11px;margin-top:16px}
+.choice{text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:15px 17px;font-size:1rem;line-height:1.55;min-height:52px;display:flex;gap:12px;align-items:flex-start;width:100%}
+.choice:hover:not(:disabled){border-color:var(--emerald);background:#f4fbf9}
+.choice .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--slate);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:.9rem;margin-top:1px}
+.choice:disabled{cursor:default;opacity:.75}
+.choice.picked{border-color:var(--amber);background:var(--amber-bg);opacity:1}
+.choice.best{border-color:var(--emerald);background:var(--emerald-bg);opacity:1}
+.choice.best .num{background:var(--emerald)}
+/* feedback */
+.feedback{border-radius:12px;padding:18px;margin-top:18px;border:1.5px solid}
+.feedback.good{background:var(--emerald-bg);border-color:#9fd3c4}
+.feedback.ok{background:var(--amber-bg);border-color:#eed9a4}
+.feedback.bad{background:var(--red-bg);border-color:#efb8b1}
+.feedback h3{margin-top:0}
+.delta{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.delta span{font-size:.85rem;font-weight:700;border-radius:999px;padding:3px 11px;background:#fff;border:1px solid var(--line)}
+.delta .up{color:var(--emerald)} .delta .down{color:var(--red)} .delta .flat{color:var(--muted)}
+/* debrief */
+.grade{text-align:center;padding:8px 0 4px}
+.grade .letter{font-size:4.2rem;font-weight:800;color:var(--emerald);line-height:1.1}
+.grade .letter.mid{color:var(--amber)} .grade .letter.lowg{color:var(--red)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.94rem}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:var(--slate);color:#fff}
+tr:nth-child(even) td{background:#f6f9fb}
+.tblwrap{overflow-x:auto}
+.tag{display:inline-block;font-size:.78rem;font-weight:700;border-radius:999px;padding:1px 9px}
+.tag.good{background:var(--emerald-bg);color:var(--emerald)}
+.tag.ok{background:var(--amber-bg);color:#7a5603}
+.tag.bad{background:var(--red-bg);color:var(--red)}
+.lesson{border-left:4px solid var(--emerald);background:#f4fbf9;border-radius:0 10px 10px 0;padding:12px 16px;margin:10px 0}
+footer{color:var(--muted);font-size:.88rem;text-align:center;padding:0 16px 34px}
+.hidden{display:none!important}
+@media(max-width:480px){.card{padding:17px 15px}.choice{padding:13px 14px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <span class="badge">실전 시뮬레이션</span>
+    <p class="chap">시스템보안개론 · 제10장 서버·엔드포인트·클라우드 시스템 보안</p>
+    <h1>공개된 클라우드 스토리지와 운영 환경 총점검</h1>
+    <p>스타트업의 클라우드 스토리지가 인터넷에 공개된 상태로 발견됐다. 인프라 보안 담당자로서 공동 책임을 판정하고, 서버·엔드포인트·모바일·가상화·컨테이너까지 운영 환경 전체를 점검해 사고를 수습하라.</p>
+  </div>
+</header>
+
+<div id="gauges" class="hidden">
+  <div class="wrap">
+    <div class="gauge-grid" aria-label="상태 게이지">
+      <div class="gauge g-sec"><label><span>운영 보안</span><span id="v-sec">60</span></label><div class="bar"><i id="b-sec" style="width:60%"></i></div></div>
+      <div class="gauge g-cont"><label><span>서비스 연속성</span><span id="v-cont">80</span></label><div class="bar"><i id="b-cont" style="width:80%"></i></div></div>
+      <div class="gauge g-trust"><label><span>비용·신뢰 건전성</span><span id="v-trust">70</span></label><div class="bar"><i id="b-trust" style="width:70%"></i></div></div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+
+<!-- ① 브리핑 -->
+<section id="screen-brief" class="card">
+  <h2>브리핑 — 월요일 오전, CSPM 경보가 울렸다</h2>
+  <p><span class="fict">가상 사례</span> 이 시뮬레이션의 조직·인물·수치는 모두 가상이며, 실제 기업이나 사건을 가리키지 않는다.</p>
+  <p>당신은 직원 45명 규모 스타트업 <b>「하늘다리소프트」</b>의 인프라 보안 담당자다. 이 회사는 파일 공유 서비스를 클라우드에서 운영하고, 직원 노트북과 개인 휴대전화(BYOD), 사내 가상 서버, 컨테이너 기반 배포 환경을 함께 쓴다. 보안 전담 인력은 당신 한 명뿐이다.</p>
+  <p>월요일 오전 9시 12분, 클라우드 설정 점검 도구(CSPM)가 긴급 경보를 보냈다. 고객 파일이 담긴 스토리지 버킷이 <b>인터넷 전체에 공개</b>된 상태라는 것이다. 경영진은 "클라우드 사업자가 보안을 맡는 것 아니냐"고 묻고, 개발팀은 "급해서 잠깐 열어 둔 것"이라며 서비스 중단을 걱정한다. 당신은 지금부터 8단계에 걸쳐 사고를 수습하고 운영 환경 전체를 총점검해야 한다.</p>
+  <div class="grid2">
+    <div class="info"><b>당신의 임무</b>
+      <ul>
+        <li>공개 설정을 차단하고 노출 범위를 확인한다</li>
+        <li>공동 책임 모델로 책임 소재를 정확히 판정한다</li>
+        <li>서버·엔드포인트·BYOD·가상화·컨테이너의 구멍을 차례로 막는다</li>
+        <li>같은 사고가 반복되지 않도록 가드레일을 세운다</li>
+      </ul>
+    </div>
+    <div class="info"><b>진행 방식</b>
+      <ul>
+        <li>각 단계마다 상황과 증거 카드를 읽고 선택지 중 하나를 고른다</li>
+        <li>선택 즉시 결과와 해설이 나오고, 게이지 3종이 움직인다</li>
+        <li>잘못된 선택은 상황을 악화시키지만, 이후 단계에서 회복할 수 있다</li>
+        <li>숫자 키 1~4로도 선택할 수 있다</li>
+      </ul>
+    </div>
+  </div>
+  <h3>게이지 읽는 법</h3>
+  <ul>
+    <li><b>운영 보안</b> — 설정·권한·단말 통제가 얼마나 단단한가 (시작 60)</li>
+    <li><b>서비스 연속성</b> — 고객 서비스와 업무가 끊기지 않는가 (시작 80)</li>
+    <li><b>비용·신뢰 건전성</b> — 불필요한 비용 낭비와 신뢰 손상이 없는가 (시작 70)</li>
+  </ul>
+  <p class="small">보안만 극단적으로 올리면 서비스가 멈추고, 서비스만 지키면 구멍이 남는다. 세 게이지의 균형이 최종 등급을 정한다. 진행 상황은 이 브라우저에 저장되며, 언제든 초기화할 수 있다. 실제 클라우드 계정 정보나 키를 입력하는 칸은 없으니 안심하고 판단에만 집중하라.</p>
+  <div class="btnrow">
+    <button class="btn" id="btn-start">점검 시작하기</button>
+    <button class="btn secondary hidden" id="btn-resume">이어서 하기</button>
+    <button class="btn secondary" id="btn-reset1">저장 기록 초기화</button>
+  </div>
+</section>
+
+<!-- ② 단계 -->
+<section id="screen-step" class="card hidden" aria-live="polite">
+  <div class="stepmeta"><span id="step-count"></span><span class="sectag" id="step-sec"></span></div>
+  <div class="progress"><i id="step-bar" style="width:0%"></i></div>
+  <h2 id="step-title" style="margin-top:14px"></h2>
+  <div id="step-situation"></div>
+  <div class="evidence">
+    <h3 id="ev-title">증거 카드</h3>
+    <div class="ev-grid" id="ev-grid"></div>
+    <div class="mono hidden" id="ev-mono"></div>
+  </div>
+  <p><b id="step-question"></b></p>
+  <div class="choices" id="choices"></div>
+  <div id="feedback" class="hidden"></div>
+  <div class="btnrow">
+    <button class="btn hidden" id="btn-next">다음 단계로</button>
+    <button class="btn secondary" id="btn-reset2">처음부터 다시 하기</button>
+  </div>
+</section>
+
+<!-- ④ 디브리핑 -->
+<section id="screen-debrief" class="card hidden">
+  <h2>디브리핑 — 총점검 결과</h2>
+  <div class="grade">
+    <div class="letter" id="grade-letter">A</div>
+    <p id="grade-text" style="font-weight:700"></p>
+    <p class="small" id="grade-score"></p>
+  </div>
+  <h3>단계별 복기</h3>
+  <div class="tblwrap"><table>
+    <thead><tr><th>단계</th><th>당신의 선택</th><th>판정</th><th>핵심 해설</th></tr></thead>
+    <tbody id="review-body"></tbody>
+  </table></div>
+  <h3>교과서 절 대응표</h3>
+  <div class="tblwrap"><table>
+    <thead><tr><th>단계</th><th>대응 절</th><th>다룬 개념</th></tr></thead>
+    <tbody id="map-body"></tbody>
+  </table></div>
+  <h3>이번 점검의 교훈</h3>
+  <div id="lessons"></div>
+  <div class="btnrow">
+    <button class="btn" id="btn-again">다시 하기</button>
+    <button class="btn secondary" id="btn-reset3">저장 기록 초기화</button>
+  </div>
+</section>
+
+</main>
+<footer>시스템보안개론 제10장 실전 시뮬레이션 · 가상 사례 기반 방어 훈련 · 외부 네트워크를 사용하지 않습니다</footer>
+
+<script>
+"use strict";
+var LS_KEY = "syssec-ch10-sim-v1";
+var START = {sec:60, cont:80, trust:70};
+
+var STEPS = [
+{
+  sec:"10.6 클라우드 시스템 보안",
+  title:"1단계 · CSPM 긴급 경보 — 공개된 고객 파일 버킷",
+  situation:[
+    "오전 9시 12분, CSPM(클라우드 보안 태세 관리) 도구가 긴급 경보를 보냈다. 고객 업로드 파일이 담긴 스토리지 버킷 <b>customer-files-prod</b>의 접근 정책이 '모든 사용자 읽기 허용'으로 바뀌어 있다. 개발팀에 확인하니, 지난 금요일 외부 연동 테스트를 위해 임시로 공개했다가 되돌리는 것을 잊었다고 한다.",
+    "버킷에는 고객 계약서 스캔본과 신분증 사본이 포함된 파일 약 12만 개가 들어 있다. 공개된 지 약 62시간이 지났다. 접근 로그를 보면 정체를 알 수 없는 외부 IP에서 파일 목록 조회가 수차례 있었다. 지금 이 순간에도 인터넷 누구나 파일을 내려받을 수 있는 상태다."
+  ],
+  evTitle:"증거 카드 — CSPM 경보와 설정 화면",
+  evidence:[
+    {k:"CSPM 경보 등급", v:"긴급 · 공개 스토리지 (10.6.2)", c:"bad"},
+    {k:"버킷 정책", v:"Principal: * / Action: 읽기 허용", c:"bad"},
+    {k:"공개 지속 시간", v:"약 62시간 (금요일 오후부터)", c:"bad"},
+    {k:"외부 접근 로그", v:"미확인 IP 3곳에서 목록 조회 기록", c:"warn"},
+    {k:"포함 자료", v:"계약서·신분증 사본 등 민감 파일 다수", c:"bad"},
+    {k:"서비스 의존성", v:"고객 앱이 이 버킷에서 파일을 읽음", c:"warn"}
+  ],
+  mono:"[CSPM] CRITICAL  bucket=customer-files-prod\n  policy: Allow * s3:GetObject  (public-read)\n  first_seen: Fri 16:40  age: 62h\n  external_list_calls: 17  distinct_ip: 3",
+  question:"가장 먼저 해야 할 조치는 무엇인가?",
+  choices:[
+    {t:"즉시 공개 정책을 제거해 비공개로 되돌리고, 접근 로그를 보존한 뒤 노출 범위(어떤 파일이 실제로 조회됐는지)를 조사한다.",
+     d:[14,-1,6], verdict:"good",
+     result:"공개가 차단됐다. 고객 앱은 인증된 경로로 파일을 읽고 있어 서비스 영향은 미미했고, 보존한 로그로 실제 조회된 파일 범위를 특정할 수 있게 됐다.",
+     explain:"공개 스토리지 사고의 첫 조치는 '차단과 증거 보존'이다. 설정을 되돌리는 것만으로는 이미 내려받아 간 파일을 회수할 수 없으므로, 로그로 노출 범위를 확인해야 후속 조치(고객 통지 등)를 판단할 수 있다. 10.6.2의 핵심이다."},
+    {t:"서비스 영향이 걱정되니, 개발팀과 회의해 영향도를 먼저 파악한 뒤 내일 정기 배포 때 함께 수정한다.",
+     d:[-16,2,-12], verdict:"bad",
+     result:"회의가 길어지는 사이 자동화된 스캐너가 버킷을 발견했고, 외부 다운로드가 급증했다. 하루를 더 열어 둔 대가로 노출 범위가 크게 넓어졌다.",
+     explain:"공개 스토리지는 인터넷 전체가 대상이라 자동 스캐너가 수 분~수 시간 안에 찾아낸다. '잠깐 열어 둔 것'이 실제 대량 유출로 이어지는 전형적인 경로이며, 차단이 늦을수록 피해와 신뢰 손실이 커진다."},
+    {t:"버킷을 통째로 삭제해 더 이상 아무도 접근하지 못하게 한다.",
+     d:[8,-18,-8], verdict:"ok",
+     result:"노출은 멈췄지만 고객 파일 원본까지 사라져 서비스가 중단됐고, 로그와 함께 조사 증거도 잃었다. 백업에서 복원하는 데 반나절이 걸렸다.",
+     explain:"차단 자체는 옳지만 삭제는 과잉 조치다. 정책만 비공개로 바꾸면 노출은 멈추고 원본과 증거는 남는다. 보안 조치에서도 가역성과 증거 보존을 함께 고려해야 한다."},
+    {t:"클라우드 사업자 지원팀에 연락해 사업자가 설정을 고쳐 주기를 기다린다.",
+     d:[-14,0,-10], verdict:"bad",
+     result:"사업자는 '고객이 설정한 정책은 고객이 변경해야 한다'고 답했다. 기다리는 동안 공개 상태가 그대로 유지됐다.",
+     explain:"스토리지 공개 여부 같은 '클라우드 안의 보안'은 이용 조직의 책임이다. 사업자는 인프라를 지키지만 고객이 열어 둔 문까지 닫아 주지 않는다. 이것이 다음 단계의 공동 책임 모델이다."}
+  ]
+},
+{
+  sec:"10.6.1 공동 책임 모델",
+  title:"2단계 · 책임 판정 — \"사업자가 맡는 것 아니었나\"",
+  situation:[
+    "공개는 차단했지만 경영진 회의가 열렸다. 대표가 묻는다. \"클라우드로 옮기면서 보안은 사업자가 책임진다고 하지 않았나? 왜 우리 잘못이라는 거지?\" 일부 임원은 사업자에게 손해 배상을 청구하자고 하고, 개발팀장은 \"테스트용으로 잠깐 연 것뿐\"이라고 방어한다.",
+    "당신은 공동 책임 모델을 근거로, 이번 사고에서 사업자 책임과 우리 책임을 정확히 갈라 설명하고 재발 방지 책임 소재를 정해야 한다. 책임 판정이 흐리면 같은 사고가 반복된다."
+  ],
+  evTitle:"증거 카드 — 계약서와 책임 경계",
+  evidence:[
+    {k:"사업자 책임 (클라우드 자체의 보안)", v:"물리 시설, 하이퍼바이저, 기반 네트워크", c:"good"},
+    {k:"우리 책임 (클라우드 안의 보안)", v:"데이터, 접근 정책, 계정·권한, 설정", c:"warn"},
+    {k:"이번 사고의 원인", v:"우리 직원이 변경한 버킷 정책", c:"bad"},
+    {k:"사업자 제공 도구", v:"공개 차단 옵션·경보 기능은 있었으나 미설정", c:"warn"},
+    {k:"내부 규정", v:"공개 설정 변경 시 승인 절차 없음", c:"bad"}
+  ],
+  question:"경영진에게 제시할 책임 판정과 후속 방향으로 가장 적절한 것은?",
+  choices:[
+    {t:"공동 책임 모델상 데이터와 접근 설정은 우리 책임임을 설명하고, 사업자 탓 대신 공개 차단 가드레일·승인 절차·CSPM 상시 점검을 우리 과제로 확정한다.",
+     d:[12,0,10], verdict:"good",
+     result:"경영진이 책임 경계를 이해했고, 재발 방지 예산과 승인 절차 신설이 승인됐다. 책임 소재가 분명해지자 개발팀도 방어 대신 개선에 협조하기 시작했다.",
+     explain:"공동 책임 모델의 요점은 '사업자는 클라우드 자체를, 이용자는 클라우드 안의 데이터·설정·권한을 지킨다'는 것이다. 책임을 정확히 인정해야 가드레일 같은 실제 대책에 자원이 배정된다(10.6.1)."},
+    {t:"사업자의 기본값이 공개를 허용한 것이 문제라며, 배상 청구를 추진하고 내부 절차는 그대로 둔다.",
+     d:[-10,0,-12], verdict:"bad",
+     result:"사업자는 계약상 책임 범위를 근거로 청구를 거부했다. 내부 절차가 그대로라 다음 테스트에서도 같은 공개 설정이 반복될 수 있는 상태다.",
+     explain:"기본값이 아쉬울 수는 있어도, 정책을 바꾼 주체와 이를 막을 절차가 없던 조직의 책임이 사라지지 않는다. 책임 전가는 재발 방지를 가로막는다."},
+    {t:"담당 개발자 한 사람을 문책해 경각심을 주고 사건을 마무리한다.",
+     d:[-8,-4,-6], verdict:"bad",
+     result:"개발팀 전체가 위축돼 설정 변경을 숨기기 시작했고, 승인 절차 부재라는 구조적 원인은 그대로 남았다.",
+     explain:"개인 문책은 승인·점검 체계가 없다는 시스템 문제를 가린다. 설정 오류 사고는 '누가 실수했나'보다 '실수가 사고로 번지지 않는 구조인가'로 다뤄야 한다."},
+    {t:"책임 소재는 덮어 두고, 조용히 설정만 고친 채 고객 통지도 하지 않는다.",
+     d:[-12,2,-14], verdict:"bad",
+     result:"며칠 뒤 외부 보안 연구자가 공개 기간의 파일 목록을 언론에 제보했다. 은폐 정황까지 겹쳐 신뢰 타격이 몇 배로 커졌다.",
+     explain:"민감 파일이 노출됐을 가능성이 있으면 로그 조사 결과에 따라 통지 의무를 검토해야 한다. 숨기는 선택은 비용·신뢰 게이지를 가장 크게 깎는다."}
+  ]
+},
+{
+  sec:"10.1 서버 보안",
+  title:"3단계 · 서버 점검 — 인터넷에 열린 원격 관리 포트",
+  situation:[
+    "총점검을 이어가던 중, 사내 가상 서버 한 대가 방화벽 규칙 오류로 인터넷에 직접 노출된 것을 발견했다. SSH(22번)와 원격 데스크톱 RDP(3389번) 포트가 전 세계에 열려 있고, 인증 로그에는 해외 IP들의 로그인 시도가 분당 수십 건씩 쌓이고 있다. 서버에는 사용하지 않는 파일 공유 서비스와 오래된 웹 서버도 함께 떠 있다.",
+    "이 서버는 내부 업무 시스템의 데이터베이스와 연결돼 있어, 뚫리면 내부망 전체로 번질 수 있다. 개발팀은 \"비밀번호를 길게 설정했으니 괜찮다\"고 말한다."
+  ],
+  evTitle:"증거 카드 — 포트 스캔과 인증 로그",
+  evidence:[
+    {k:"열린 포트", v:"22(SSH), 3389(RDP), 21(FTP), 8080(구 웹서버)", c:"bad"},
+    {k:"로그인 시도", v:"해외 IP에서 분당 수십 건, 계정명 대입 중", c:"bad"},
+    {k:"SSH 인증 방식", v:"비밀번호 인증 허용, 키 인증 미적용", c:"warn"},
+    {k:"불필요 서비스", v:"FTP·구 웹서버는 1년째 미사용", c:"warn"},
+    {k:"패치 상태", v:"OS 보안 패치 4개월 미적용", c:"bad"},
+    {k:"내부 연결", v:"업무 DB 서버와 같은 내부망", c:"warn"}
+  ],
+  mono:"$ scan srv-legacy-01\n22/tcp open ssh    3389/tcp open rdp\n21/tcp open ftp    8080/tcp open http (old)\nauth.log: 1,240 failed logins / last hour",
+  question:"서버 하드닝 조치로 가장 적절한 조합은?",
+  choices:[
+    {t:"SSH·RDP를 VPN/점프 서버 경유로만 허용하고, SSH는 키 인증+MFA로 전환, 미사용 서비스 제거, 패치 적용 후 변경 기록을 남긴다.",
+     d:[15,-2,5], verdict:"good",
+     result:"외부 로그인 시도가 원천 차단됐고, 불필요한 서비스가 사라져 공격 표면이 크게 줄었다. 개발자 접속은 VPN 경유로 잠시 불편해졌지만 업무는 유지됐다.",
+     explain:"10.1의 핵심은 서비스 최소화(하드닝)와 원격 관리 경로의 보호다. 관리 포트를 인터넷에 여는 것 자체가 위험하므로 접속 경로를 좁히고, 키 인증·MFA로 인증을 강화하며, 변경을 기록해야 한다(10.1.1~10.1.3)."},
+    {t:"비밀번호를 더 길고 복잡하게 바꾸고, 나머지는 업무 편의를 위해 그대로 둔다.",
+     d:[-10,3,-4], verdict:"bad",
+     result:"며칠 뒤 RDP 취약점을 노린 자동 공격이 패치되지 않은 서버를 건드렸고, 긴급 점검으로 업무가 중단됐다.",
+     explain:"강한 비밀번호도 포트 노출 자체의 위험(취약점 공격, 무차별 대입, 계정 잠금 공격)을 없애지 못한다. '비밀번호가 강하니 괜찮다'는 10.1에서 경계하는 대표적 오해다."},
+    {t:"서버 전원을 꺼서 위험을 없앤다. 업무 시스템은 나중에 생각한다.",
+     d:[6,-16,-6], verdict:"ok",
+     result:"노출은 사라졌지만 업무 DB 연결이 끊겨 전 직원 업무가 멈췄고, 결국 급히 다시 켜면서 원래 설정으로 돌아갔다.",
+     explain:"차단은 필요하지만 서비스 연속성을 함께 설계해야 한다. 접속 경로를 좁히는 방식으로 보안과 업무를 동시에 지킬 수 있다."},
+    {t:"공격 IP를 하나씩 방화벽에서 차단하는 블랙리스트를 운영한다.",
+     d:[-6,0,-8], verdict:"bad",
+     result:"IP가 계속 바뀌어 차단 목록만 길어졌고, 정작 포트 노출과 미패치 상태는 그대로 남았다.",
+     explain:"공격자 IP 차단은 사후·개별 대응이라 끝이 없다. 허용 목록(allowlist) 방식으로 접속 가능한 출발지를 좁히는 것이 원리적으로 옳다."}
+  ]
+},
+{
+  sec:"10.2 엔드포인트 보안",
+  title:"4단계 · 엔드포인트 경보 — 백신은 있는데 EDR이 울렸다",
+  situation:[
+    "다음 날, 영업팀 직원 노트북에서 EDR(엔드포인트 탐지·대응) 경보가 발생했다. 거래처를 사칭한 메일의 첨부파일을 연 뒤, 문서 프로그램이 명령줄 도구를 실행하고 외부 서버와 통신을 시도한 정황이 기록됐다. 기존 백신(EPP)은 '악성코드 없음'으로 판정했지만, EDR은 행위 패턴이 수상하다고 판단했다.",
+    "해당 노트북에는 고객 제안서와 가격표가 들어 있고, 직원은 지금도 그 노트북으로 업무 중이다. USB 메모리도 자주 꽂아 쓴다고 한다."
+  ],
+  evTitle:"증거 카드 — EDR 경보 상세",
+  evidence:[
+    {k:"EDR 탐지", v:"문서 앱 → 명령줄 실행 → 외부 통신 시도", c:"bad"},
+    {k:"백신(EPP) 판정", v:"알려진 악성코드 서명 없음", c:"warn"},
+    {k:"디스크 암호화", v:"미적용 (분실 시 자료 그대로 노출)", c:"bad"},
+    {k:"화면 잠금 정책", v:"자동 잠금 30분, 강제 정책 없음", c:"warn"},
+    {k:"USB 사용", v:"이동식 저장장치 통제 없음", c:"warn"},
+    {k:"EDR 격리 기능", v:"네트워크 격리 가능, 원격 조치 지원", c:"good"}
+  ],
+  question:"이 노트북에 대한 조치로 가장 적절한 것은?",
+  choices:[
+    {t:"EDR로 해당 노트북을 네트워크 격리해 확산을 막고 행위 기록을 분석한 뒤, 디스크 암호화·화면 잠금·USB 통제 정책을 전사 단말에 적용한다.",
+     d:[15,-2,6], verdict:"good",
+     result:"격리 덕분에 외부 통신이 차단됐고, 분석 결과 초기 침입 시도가 확인돼 계정 비밀번호까지 교체했다. 전사 단말 정책이 정비돼 같은 경로가 막혔다.",
+     explain:"백신(EPP)은 알려진 악성코드를 막고, EDR은 수상한 행위를 탐지·격리·분석한다. 둘은 대체가 아니라 보완 관계다. 여기에 디스크 암호화, 화면 잠금, USB 통제를 조합하는 것이 10.2의 엔드포인트 보안이다."},
+    {t:"백신이 '이상 없음'이라 했으니 오탐으로 보고 경보를 닫는다.",
+     d:[-15,2,-10], verdict:"bad",
+     result:"며칠 뒤 그 노트북을 발판으로 내부 파일 서버에 이상 접속이 발생했다. 초기 경보를 닫은 것이 화근이었다.",
+     explain:"서명 기반 백신이 못 잡는 신종·파일리스 공격이 존재한다. 행위 기반 EDR 경보를 백신 판정만으로 무시하면 탐지 체계를 스스로 무력화하는 셈이다(10.2.1)."},
+    {t:"직원에게 노트북을 포맷하라고 지시하고, 원인 분석 없이 새 노트북을 지급한다.",
+     d:[2,-6,-6], verdict:"ok",
+     result:"노트북은 깨끗해졌지만 침입 경로와 유출 여부를 알 수 없게 됐고, 같은 메일이 다른 직원에게도 갔는지 확인하지 못했다.",
+     explain:"포맷은 증거를 지운다. 격리 후 행위 기록을 분석해야 침입 범위와 재발 방지책을 정할 수 있다."},
+    {t:"USB 사용을 전면 금지하는 공지를 보내고 이번 경보는 지켜본다.",
+     d:[-8,0,-4], verdict:"bad",
+     result:"공지와 무관하게 노트북의 외부 통신 시도는 계속됐고, USB 금지는 업무 불편만 키웠다.",
+     explain:"USB 통제(10.2.3)는 필요하지만 지금 경보의 원인은 메일 첨부파일이다. 증거가 가리키는 경로를 먼저 막아야 한다."}
+  ]
+},
+{
+  sec:"10.3 모바일 보안 · BYOD",
+  title:"5단계 · BYOD 분실 — 개인 휴대전화에 업무 자료가",
+  situation:[
+    "금요일 저녁, 마케팅 담당자가 개인 휴대전화를 택시에 두고 내렸다고 연락해 왔다. 이 휴대전화에는 업무 메일과 메신저, 고객 행사 사진이 들어 있고, 회사 파일 앱에도 로그인된 상태다. 회사는 BYOD(개인 기기 업무 사용)를 허용하지만, 기기 관리(MDM) 등록은 '개인정보 침해가 걱정된다'는 직원 반발로 절반만 된 상태다. 분실한 기기는 MDM 미등록 기기다.",
+    "다행히 휴대전화 자체에는 화면 잠금이 걸려 있다고 한다. 그러나 파일 앱의 로그인 세션은 살아 있고, 위치 추적도 켜져 있지 않다."
+  ],
+  evTitle:"증거 카드 — 분실 기기 상태",
+  evidence:[
+    {k:"기기 소유", v:"개인 소유 (BYOD), MDM 미등록", c:"bad"},
+    {k:"업무 자료", v:"메일·메신저·파일 앱 로그인 세션 유지", c:"bad"},
+    {k:"화면 잠금", v:"설정됨 (생체인증 사용)", c:"good"},
+    {k:"원격 삭제", v:"MDM 미등록이라 회사에서 삭제 불가", c:"bad"},
+    {k:"앱 격리", v:"개인 앱과 업무 앱이 분리되지 않음", c:"warn"},
+    {k:"계정 보호", v:"MFA 적용 중, 세션 강제 종료 가능", c:"good"}
+  ],
+  question:"지금 할 수 있는 조치와 BYOD 설계 개선으로 가장 적절한 것은?",
+  choices:[
+    {t:"즉시 업무 계정 세션을 강제 종료하고 비밀번호를 교체한 뒤, 앞으로는 MAM(앱 단위 관리)으로 업무 앱만 분리·원격 삭제할 수 있게 BYOD 정책을 재설계한다.",
+     d:[14,-1,8], verdict:"good",
+     result:"세션 종료로 파일 앱 접근이 막혔다. 이후 업무 앱만 분리 관리하는 방식으로 바꾸자 직원 반발이 줄고 등록률이 크게 올랐다.",
+     explain:"MDM은 기기 전체를, MAM은 업무 앱·데이터만 관리한다. BYOD에서는 개인 영역을 건드리지 않는 앱 단위 관리와 업무 데이터 원격 삭제가 현실적인 설계이며, 모바일 OS의 앱 격리가 이를 뒷받침한다(10.3.1~10.3.3)."},
+    {t:"개인 기기이니 회사가 개입할 수 없다며 직원에게 알아서 찾으라고 한다.",
+     d:[-14,0,-12], verdict:"bad",
+     result:"살아 있는 로그인 세션으로 누군가 파일 앱에 접속한 기록이 뒤늦게 확인됐다. 개인 기기라는 이유로 방치한 대가였다.",
+     explain:"기기 소유권과 무관하게, 업무 계정 세션을 끊는 것은 회사가 할 수 있고 해야 하는 조치다. BYOD 보안 설계의 출발점은 '기기'가 아니라 '업무 데이터'다."},
+    {t:"전 직원 개인 휴대전화에 기기 전체 원격 삭제 권한을 강제 등록시킨다.",
+     d:[4,-8,-10], verdict:"ok",
+     result:"보안 수준은 올랐지만 직원 반발이 거세져 BYOD를 포기하고 개인 메일로 업무 파일을 주고받는 우회 행위가 늘었다.",
+     explain:"과도한 통제는 우회를 부른다. 개인 영역과 업무 영역을 나누는 설계가 보안과 수용성을 함께 얻는 길이다(10.3.3)."},
+    {t:"화면 잠금이 있으니 안전하다고 보고 아무 조치도 하지 않는다.",
+     d:[-12,2,-8], verdict:"bad",
+     result:"잠금 해제를 시도하는 흔적과 함께, 알림 미리보기로 메일 제목들이 노출되고 있었다. 세션은 여전히 살아 있었다.",
+     explain:"화면 잠금은 1차 방어선일 뿐, 살아 있는 세션과 알림 노출까지 막아 주지 않는다. 분실 시 세션 종료가 기본 조치다."}
+  ]
+},
+{
+  sec:"10.4 가상화 보안",
+  title:"6단계 · 가상화 점검 — 스냅샷 파일이 공유 폴더에",
+  situation:[
+    "서버 점검을 마무리하던 중, 가상화 환경에서 또 다른 구멍을 찾았다. 업무 서버 가상 머신(VM)의 스냅샷 파일이 전 직원이 읽을 수 있는 공유 폴더에 백업되어 있고, 새 VM을 만들 때 쓰는 골든 이미지는 8개월 전 버전이라 알려진 취약점이 그대로 포함돼 있다. 하이퍼바이저 관리 콘솔 계정은 개발팀 공용 계정 하나로 공유 중이다.",
+    "스냅샷에는 서버 메모리의 내용까지 담길 수 있어, 비밀번호나 암호 키가 평문으로 들어 있을 가능성도 있다."
+  ],
+  evTitle:"증거 카드 — 가상화 환경 점검 결과",
+  evidence:[
+    {k:"VM 스냅샷 보관", v:"전 직원 읽기 가능 공유 폴더", c:"bad"},
+    {k:"스냅샷 내용", v:"디스크+메모리 상태 포함 가능", c:"bad"},
+    {k:"골든 이미지", v:"8개월 전 버전, 취약점 포함", c:"warn"},
+    {k:"하이퍼바이저 계정", v:"팀 공용 계정, MFA 없음", c:"bad"},
+    {k:"VM 간 격리", v:"하이퍼바이저 수준 격리는 정상", c:"good"},
+    {k:"백업 암호화", v:"스냅샷·백업 파일 암호화 미적용", c:"warn"}
+  ],
+  question:"가상화 보안 조치로 가장 적절한 것은?",
+  choices:[
+    {t:"스냅샷·백업을 암호화해 접근 제한 저장소로 옮기고, 골든 이미지를 패치해 재배포하며, 하이퍼바이저 계정을 개인별 계정+MFA로 분리한다.",
+     d:[14,-1,5], verdict:"good",
+     result:"스냅샷 노출 경로가 닫혔고, 새 VM은 패치된 이미지로 만들어지기 시작했다. 관리 콘솔 접속 기록도 개인 단위로 남게 됐다.",
+     explain:"VM 격리가 강해도 스냅샷·백업 파일과 골든 이미지, 하이퍼바이저 관리 계정이 뚫리면 격리는 무의미해진다. 이미지 패치와 스냅샷 보호가 10.4의 핵심이다(10.4.1~10.4.3)."},
+    {t:"VM끼리 격리되어 있으니 스냅샷이 공유 폴더에 있어도 안전하다고 판단한다.",
+     d:[-13,2,-6], verdict:"bad",
+     result:"공유 폴더를 읽은 내부 계정 하나가 스냅샷을 내려받아 서버 전체를 복제할 수 있는 상태였다는 것이 뒤늦게 확인됐다.",
+     explain:"스냅샷은 서버의 복사본 그 자체다. 실행 중인 VM의 격리와 파일로 떨어진 복사본의 보호는 별개 문제다(10.4.3)."},
+    {t:"스냅샷 기능을 전면 금지하고 백업도 중단한다.",
+     d:[4,-12,-6], verdict:"ok",
+     result:"노출 경로는 사라졌지만 장애 시 복구 수단까지 잃어, 작은 장애에도 서비스 복구가 길어졌다.",
+     explain:"스냅샷·백업은 복구의 핵심 수단이다. 금지할 것이 아니라 암호화와 접근 통제로 보호해야 한다."},
+    {t:"공용 계정 비밀번호만 길게 바꾸고 계속 공유한다.",
+     d:[-8,1,-4], verdict:"bad",
+     result:"누가 하이퍼바이저 설정을 바꿨는지 기록으로 특정할 수 없는 상태가 계속됐다.",
+     explain:"공용 계정은 책임 추적을 불가능하게 만든다. 관리 권한일수록 개인별 계정과 MFA, 접속 기록이 필요하다."}
+  ]
+},
+{
+  sec:"10.5 컨테이너와 쿠버네티스 보안",
+  title:"7단계 · 컨테이너 권한 문제 — root로 도는 서비스",
+  situation:[
+    "마지막으로 컨테이너 배포 환경을 점검했다. 고객 파일 처리 서비스 컨테이너가 root 권한으로 실행되고 있고, 호스트의 파일 시스템 일부가 그대로 마운트돼 있다. 컨테이너 이미지에는 알려진 취약점이 있는 오래된 라이브러리가 포함됐고, 데이터베이스 비밀번호가 이미지 안에 평문으로 박혀 있다. 쿠버네티스에서는 개발자 전원이 클러스터 관리자 권한을 갖고 있다.",
+    "개발팀은 \"컨테이너는 격리되니까 root여도 괜찮고, 권한을 좁히면 배포가 느려진다\"고 말한다."
+  ],
+  evTitle:"증거 카드 — 컨테이너·쿠버네티스 점검 결과",
+  evidence:[
+    {k:"실행 권한", v:"root 실행 + 호스트 경로 마운트", c:"bad"},
+    {k:"이미지 취약점", v:"고위험 취약점 라이브러리 포함, 스캔 미실시", c:"bad"},
+    {k:"시크릿 관리", v:"DB 비밀번호가 이미지에 평문 포함", c:"bad"},
+    {k:"쿠버네티스 RBAC", v:"개발자 전원 클러스터 관리자", c:"bad"},
+    {k:"네트워크 정책", v:"미설정 (모든 파드 상호 통신 가능)", c:"warn"},
+    {k:"이미지 서명", v:"서명 검증 없이 배포 가능", c:"warn"}
+  ],
+  mono:"$ inspect file-worker\nUser: root   Mounts: /host/data -> /data (rw)\nImageScan: 3 HIGH vulnerabilities\nSecret: DB_PASSWORD found in image layer",
+  question:"컨테이너 보안 조치로 가장 적절한 조합은?",
+  choices:[
+    {t:"비root 사용자로 실행하고 호스트 마운트를 제거, 이미지 스캔·서명을 배포 절차에 넣고, 비밀번호는 시크릿 관리 도구로 분리, RBAC를 최소 권한으로 좁히고 네트워크 정책을 적용한다.",
+     d:[16,-2,6], verdict:"good",
+     result:"컨테이너가 뚫려도 호스트로 번지기 어려운 구조가 됐고, 취약한 이미지는 배포 단계에서 걸러지기 시작했다. 배포 속도는 자동화로 오히려 빨라졌다.",
+     explain:"컨테이너 격리는 VM보다 약하므로 최소 권한 실행, 이미지 스캔·서명, 시크릿 분리, RBAC·네트워크 정책으로 겹겹이 보완해야 한다. 10.5 전체를 관통하는 원칙이다(10.5.1~10.5.3)."},
+    {t:"컨테이너는 격리 기술이므로 root 실행도 안전하다고 보고 그대로 둔다.",
+     d:[-14,2,-8], verdict:"bad",
+     result:"파일 처리 취약점으로 컨테이너를 장악한 공격이 호스트 마운트를 타고 서버 파일까지 읽을 수 있는 상태였다.",
+     explain:"컨테이너는 호스트 커널을 공유해 격리가 VM보다 약하다. root 실행과 호스트 마운트는 그 약점을 그대로 노출시키는 조합이다(10.5.2)."},
+    {t:"비밀번호만 이미지에서 지우고 나머지는 나중에 본다.",
+     d:[3,0,-2], verdict:"ok",
+     result:"가장 급한 평문 비밀번호는 사라졌지만, root 실행과 과도한 RBAC는 그대로 남아 다음 사고의 재료가 됐다.",
+     explain:"부분 조치는 시작일 뿐이다. 권한·이미지·시크릿·네트워크를 함께 좁혀야 컨테이너 보안이 완성된다."},
+    {t:"컨테이너를 전부 버리고 가상 머신으로 되돌린다.",
+     d:[2,-14,-10], verdict:"ok",
+     result:"격리는 강해졌지만 배포 체계 전체를 갈아엎느라 개발 속도가 크게 떨어졌고, 이미지·시크릿 관리 문제는 VM에서도 반복됐다.",
+     explain:"기술 교체가 아니라 운영 통제가 문제의 핵심이다. 컨테이너의 약점은 최소 권한과 스캔·정책으로 보완하는 것이 표준적인 해법이다."}
+  ]
+},
+{
+  sec:"10.6.3 CSPM과 설정 점검",
+  title:"8단계 · 가드레일 구축 — 같은 사고를 막는 구조",
+  situation:[
+    "일주일간의 총점검이 끝나간다. 공개 버킷은 닫혔고, 서버·단말·모바일·가상화·컨테이너의 구멍을 차례로 막았다. 그러나 경영진의 마지막 질문이 남았다. \"다음 달에 또 누군가 버킷을 공개하면 어떻게 막을 건가?\"",
+    "지금 구조에서는 여전히 누구든 설정을 바꿀 수 있고, CSPM 경보는 당신 개인 메일로만 온다. 당신이 휴가 중이면 경보를 아무도 보지 못한다. 점검을 '한 번의 행사'가 아니라 '상시 구조'로 바꿔야 한다."
+  ],
+  evTitle:"증거 카드 — 현재 운영 구조",
+  evidence:[
+    {k:"설정 변경 권한", v:"개발자 전원이 공개 설정 변경 가능", c:"bad"},
+    {k:"CSPM 경보 수신", v:"담당자 1인 메일 (부재 시 공백)", c:"bad"},
+    {k:"공개 차단 정책", v:"계정 단위 공개 차단 옵션 미설정", c:"warn"},
+    {k:"점검 주기", v:"사고가 나면 그때 점검", c:"warn"},
+    {k:"자산 목록", v:"클라우드 자산 인벤토리 부분적", c:"warn"},
+    {k:"자동 조치", v:"공개 감지 시 자동 차단 미구성", c:"warn"}
+  ],
+  question:"재발 방지를 위한 최종 구조 설계로 가장 적절한 것은?",
+  choices:[
+    {t:"계정 단위 공개 차단을 기본값으로 켜고, CSPM 상시 점검+경보를 팀 채널로 공유하며, 공개 설정 변경은 승인 절차를 거치게 하고, 자산 인벤토리와 정기 점검을 운영한다.",
+     d:[15,0,10], verdict:"good",
+     result:"설정 실수가 나도 공개 자체가 차단되거나 즉시 경보가 울리는 구조가 됐다. 담당자 부재 시에도 팀이 경보를 받아 대응할 수 있게 됐다.",
+     explain:"CSPM의 가치는 한 번의 점검이 아니라 상시 점검과 경보, 그리고 공개를 원천 차단하는 가드레일에 있다. 사람의 주의력에 기대지 않는 구조가 설정 오류 사고의 근본 대책이다(10.6.3)."},
+    {t:"전 직원에게 '버킷을 공개하지 마세요' 교육을 하고 서약서를 받는다.",
+     d:[-8,1,-4], verdict:"bad",
+     result:"교육 직후에는 조심했지만, 몇 달 뒤 급한 테스트 상황에서 같은 공개 설정이 다시 나타났다.",
+     explain:"교육은 필요하지만 단독 대책으로는 약하다. 실수를 해도 사고로 번지지 않는 기술적 가드레일이 함께 있어야 한다."},
+    {t:"클라우드 사용을 중단하고 모든 서버를 사내로 되돌린다.",
+     d:[0,-15,-12], verdict:"bad",
+     result:"이전 비용과 운영 부담이 폭증했고, 사내 서버에서도 설정 오류와 권한 문제는 그대로 반복됐다.",
+     explain:"사고의 원인은 클라우드가 아니라 설정 관리 구조였다. 환경을 바꿔도 구조가 그대로면 사고도 따라간다."},
+    {t:"CSPM 도구를 더 비싼 제품으로 교체한다. 운영 방식은 그대로 둔다.",
+     d:[-4,0,-10], verdict:"ok",
+     result:"경보 품질은 좋아졌지만 여전히 담당자 한 명에게만 가고, 공개를 막는 가드레일은 없어 대응 속도는 그대로였다.",
+     explain:"도구는 구조를 대신하지 못한다. 경보 수신 체계, 승인 절차, 기본 차단 정책이 갖춰져야 도구가 값을 한다."}
+  ]
+}
+];
+
+var LESSONS = [
+  "공개 스토리지 사고의 첫 조치는 차단과 로그 보존이다. 설정을 되돌려도 이미 나간 파일은 돌아오지 않으므로, 노출 범위를 로그로 특정해야 한다. (10.6.2)",
+  "공동 책임 모델에서 데이터·설정·권한은 이용 조직의 책임이다. 책임을 정확히 판정해야 가드레일에 자원이 배정된다. (10.6.1)",
+  "서버 보안은 서비스 최소화와 원격 관리 경로 보호에서 시작한다. 강한 비밀번호가 포트 노출을 정당화하지는 않는다. (10.1)",
+  "백신(EPP)과 EDR은 보완 관계다. 행위 기반 경보를 서명 판정만으로 닫지 말고, 격리 후 분석하라. (10.2)",
+  "BYOD에서는 기기가 아니라 업무 데이터를 관리한다. 앱 단위 관리(MAM)와 세션 종료가 현실적인 설계다. (10.3)",
+  "스냅샷·백업·골든 이미지는 서버의 복사본이다. 격리가 강해도 파일로 떨어진 복사본은 따로 보호해야 한다. (10.4)",
+  "컨테이너 격리는 VM보다 약하다. 최소 권한 실행, 이미지 스캔·서명, 시크릿 분리, RBAC·네트워크 정책으로 겹쳐 막는다. (10.5)",
+  "설정 오류의 근본 대책은 사람의 주의가 아니라 구조다. 기본 차단, 상시 CSPM 점검, 경보 공유, 승인 절차를 갖춘다. (10.6.3)"
+];
+
+var state = null;
+function freshState(){ return {step:0, gauges:{sec:START.sec,cont:START.cont,trust:START.trust}, history:[], done:false}; }
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+function load(){ try{ var s=localStorage.getItem(LS_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+function clamp(v){ return Math.max(0, Math.min(100, v)); }
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+function renderGauges(){
+  var map=[["sec","b-sec","v-sec"],["cont","b-cont","v-cont"],["trust","b-trust","v-trust"]];
+  map.forEach(function(m){
+    var v=state.gauges[m[0]];
+    $(m[2]).textContent=v;
+    var bar=$(m[1]); bar.style.width=v+"%";
+    if(v<35){ bar.classList.add("low"); } else { bar.classList.remove("low"); }
+  });
+}
+function show(id){
+  ["screen-brief","screen-step","screen-debrief"].forEach(function(s){ $(s).classList.toggle("hidden", s!==id); });
+  $("gauges").classList.toggle("hidden", id==="screen-brief");
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function renderStep(){
+  var i=state.step, st=STEPS[i];
+  $("step-count").textContent="단계 "+(i+1)+" / "+STEPS.length;
+  $("step-sec").textContent=st.sec;
+  $("step-bar").style.width=(i/STEPS.length*100)+"%";
+  $("step-title").textContent=st.title;
+  $("step-situation").innerHTML=st.situation.map(function(p){return "<p>"+p+"</p>";}).join("");
+  $("ev-title").textContent=st.evTitle;
+  $("ev-grid").innerHTML=st.evidence.map(function(e){
+    return '<div class="ev"><div class="k">'+esc(e.k)+'</div><div class="v '+(e.c||"")+'">'+esc(e.v)+"</div></div>";
+  }).join("");
+  var mono=$("ev-mono");
+  if(st.mono){ mono.textContent=st.mono; mono.classList.remove("hidden"); } else { mono.classList.add("hidden"); }
+  $("step-question").textContent=st.question;
+  var box=$("choices"); box.innerHTML="";
+  st.choices.forEach(function(c,idx){
+    var b=document.createElement("button");
+    b.className="choice"; b.type="button";
+    b.innerHTML='<span class="num">'+(idx+1)+'</span><span>'+esc(c.t)+"</span>";
+    b.addEventListener("click", function(){ pick(idx); });
+    box.appendChild(b);
+  });
+  $("feedback").className="hidden"; $("feedback").innerHTML="";
+  $("btn-next").classList.add("hidden");
+  renderGauges();
+  show("screen-step");
+}
+
+function deltaChip(label, v){
+  var cls = v>0?"up":(v<0?"down":"flat");
+  var sign = v>0?"+"+v:String(v);
+  return '<span class="'+cls+'">'+label+" "+sign+"</span>";
+}
+
+function pick(idx){
+  var st=STEPS[state.step], c=st.choices[idx];
+  state.gauges.sec=clamp(state.gauges.sec+c.d[0]);
+  state.gauges.cont=clamp(state.gauges.cont+c.d[1]);
+  state.gauges.trust=clamp(state.gauges.trust+c.d[2]);
+  state.history.push({step:state.step, choice:idx, verdict:c.verdict});
+  save(); renderGauges();
+  var btns=$("choices").querySelectorAll(".choice");
+  btns.forEach(function(b,j){
+    b.disabled=true;
+    if(j===idx) b.classList.add("picked");
+    if(st.choices[j].verdict==="good") b.classList.add("best");
+  });
+  var head = c.verdict==="good" ? "좋은 판단이다" : (c.verdict==="ok" ? "부분적으로 옳지만 아쉬운 선택" : "상황이 악화됐다 — 그러나 회복할 수 있다");
+  var fb=$("feedback");
+  fb.className="feedback "+c.verdict;
+  fb.innerHTML="<h3>"+head+"</h3>"
+    +'<div class="delta">'+deltaChip("운영 보안",c.d[0])+deltaChip("서비스 연속성",c.d[1])+deltaChip("비용·신뢰",c.d[2])+"</div>"
+    +"<p><b>결과.</b> "+esc(c.result)+"</p>"
+    +"<p><b>해설.</b> "+esc(c.explain)+"</p>";
+  var next=$("btn-next");
+  next.textContent = state.step===STEPS.length-1 ? "디브리핑 보기" : "다음 단계로";
+  next.classList.remove("hidden");
+  next.focus();
+}
+
+function renderDebrief(){
+  var g=state.gauges;
+  var avg=Math.round((g.sec+g.cont+g.trust)/3);
+  var letter, text, cls="";
+  if(avg>=85){ letter="S"; text="운영 환경 총점검을 모범적으로 마쳤다. 가드레일까지 갖춘 구조가 완성됐다."; }
+  else if(avg>=75){ letter="A"; text="사고를 잘 수습하고 핵심 구멍을 막았다. 몇몇 아쉬운 선택만 다듬으면 된다."; }
+  else if(avg>=62){ letter="B"; text="큰 사고는 막았지만, 부분 조치와 과잉 조치가 섞여 있었다."; cls="mid"; }
+  else if(avg>=48){ letter="C"; text="수습은 했으나 노출과 신뢰 손실이 컸다. 복기를 보고 다시 도전해 보자."; cls="mid"; }
+  else { letter="D"; text="여러 단계에서 상황이 악화됐다. 해설을 읽고 처음부터 다시 점검해 보자."; cls="lowg"; }
+  var gl=$("grade-letter"); gl.textContent=letter; gl.className="letter "+cls;
+  $("grade-text").textContent=text;
+  $("grade-score").textContent="최종 게이지 — 운영 보안 "+g.sec+" · 서비스 연속성 "+g.cont+" · 비용·신뢰 건전성 "+g.trust+" (평균 "+avg+")";
+  var vlabel={good:"좋은 판단", ok:"부분 조치", bad:"악화"};
+  $("review-body").innerHTML=state.history.map(function(h){
+    var st=STEPS[h.step], c=st.choices[h.choice];
+    return "<tr><td><b>"+(h.step+1)+"단계</b><br>"+esc(st.title.split("·")[1]||st.title)+"</td>"
+      +"<td>"+esc(c.t)+"</td>"
+      +'<td><span class="tag '+h.verdict+'">'+vlabel[h.verdict]+"</span></td>"
+      +"<td>"+esc(c.explain)+"</td></tr>";
+  }).join("");
+  var concepts=[
+    "공개 스토리지 차단·로그 보존·노출 범위 조사",
+    "공동 책임 모델과 책임 경계 판정",
+    "서버 하드닝, SSH·RDP 보호, 변경 관리",
+    "EPP와 EDR, 디스크 암호화, USB 통제",
+    "앱 격리, MDM·MAM, BYOD 설계",
+    "하이퍼바이저 격리, 이미지 패치, 스냅샷 보호",
+    "이미지 스캔·서명, 최소 권한, RBAC·시크릿",
+    "CSPM 상시 점검과 공개 차단 가드레일"
+  ];
+  $("map-body").innerHTML=STEPS.map(function(st,i){
+    return "<tr><td>"+(i+1)+"단계</td><td>"+esc(st.sec)+"</td><td>"+esc(concepts[i])+"</td></tr>";
+  }).join("");
+  $("lessons").innerHTML=LESSONS.map(function(l){ return '<div class="lesson">'+esc(l)+"</div>"; }).join("");
+  renderGauges();
+  show("screen-debrief");
+}
+
+function startNew(){
+  state=freshState(); save(); renderStep();
+}
+function resetAll(){
+  try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  state=freshState();
+  $("btn-resume").classList.add("hidden");
+  show("screen-brief");
+}
+
+$("btn-start").addEventListener("click", startNew);
+$("btn-again").addEventListener("click", startNew);
+$("btn-reset1").addEventListener("click", resetAll);
+$("btn-reset2").addEventListener("click", resetAll);
+$("btn-reset3").addEventListener("click", resetAll);
+$("btn-resume").addEventListener("click", function(){
+  if(!state) return;
+  if(state.done){ renderDebrief(); } else { renderStep(); }
+});
+$("btn-next").addEventListener("click", function(){
+  if(state.step>=STEPS.length-1){
+    state.done=true; save(); renderDebrief();
+  } else {
+    state.step+=1; save(); renderStep();
+  }
+});
+document.addEventListener("keydown", function(e){
+  if($("screen-step").classList.contains("hidden")) return;
+  var n=parseInt(e.key,10);
+  if(n>=1 && n<=4){
+    var btns=$("choices").querySelectorAll(".choice");
+    if(btns[n-1] && !btns[n-1].disabled) btns[n-1].click();
+  }
+});
+
+/* init: 저장된 진행이 있으면 이어하기 제공 */
+(function init(){
+  var saved=load();
+  if(saved && saved.gauges && typeof saved.step==="number" && (saved.step>0 || saved.done)){
+    state=saved;
+    var rb=$("btn-resume");
+    rb.textContent = saved.done ? "지난 결과 다시 보기" : "이어서 하기 ("+(saved.step+1)+"단계부터)";
+    rb.classList.remove("hidden");
+  } else {
+    state=freshState();
+  }
+})();
+</script>
+</body>
+</html>
