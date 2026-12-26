@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>제9장 웹·애플리케이션·데이터베이스 보안 | 시스템보안개론</title><style>*{box-sizing:border-box}body{margin:0;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;color:#1c2430;line-height:1.75;background:#eef3f1}header{background:#1c2430;color:#fff;padding:44px 20px}header div,main{max-width:880px;margin:auto}header small{color:#7dd8c3;font-weight:700}h1{margin:8px 0;font-size:2.2rem}header p{color:#d7e3de}main{background:#fff;padding:28px 34px 48px}h2{color:#0e7c66;border-bottom:3px solid #0e7c66;padding-bottom:6px;margin-top:42px}h3{margin-top:30px}p{margin:12px 0}figure{margin:24px 0}figure svg{width:100%;height:auto;display:block}.cap{text-align:center;color:#5b6b66;font-size:.92rem}.tw{overflow-x:auto;margin:18px 0}table{border-collapse:collapse;min-width:640px;width:100%}th,td{border:1px solid #cbd8d2;padding:9px 11px;text-align:left;vertical-align:top}th{background:#0e7c66;color:#fff}tr:nth-child(even) td{background:#f2f8f5}.case{background:#fff7e0;border-left:6px solid #d97706;padding:16px 18px;margin:20px 0;border-radius:8px}.warn{background:#fef2f2;border-left:6px solid #dc2626;padding:16px 18px;margin:20px 0;border-radius:8px}pre{background:#1c2430;color:#e6f4f0;padding:16px 18px;border-radius:8px;overflow-x:auto;line-height:1.6}pre code{font-family:Consolas,'Malgun Gothic',monospace;font-size:.92rem}code{overflow-wrap:anywhere}li{margin:6px 0}footer{max-width:880px;margin:auto;padding:18px;color:#5b6b66}@media(max-width:640px){main{padding:20px 16px 36px}h1{font-size:1.7rem}}@media print{body{background:#fff}header{background:#fff;color:#000}header p,header small{color:#333}main{max-width:none}.case,.warn,figure,table{break-inside:avoid}}</style></head><body><header><div><small>시스템보안개론</small><h1>제9장 웹·애플리케이션·데이터베이스 보안</h1><p>장 목표: 웹 서비스와 데이터베이스의 구조를 이해하고, 애플리케이션 계층에서 데이터를 보호할 수 있다.</p></div></header><main>
+<p>앞 장에서는 네트워크 구간을 분리하고 통신을 암호화하는 방법을 살펴봤다. 그러나 정상적인 HTTPS 연결을 타고 들어온 요청도 애플리케이션의 규칙을 어기면 사고가 된다. 로그인한 사용자가 다른 사람의 주문을 조회하거나, 결제 페이지에 삽입된 스크립트가 카드 정보를 빼내거나, 검색 기능이 데이터베이스 전체를 읽어 내는 일이 모두 애플리케이션 계층에서 일어난다.</p>
+<p>이 장은 브라우저에서 데이터베이스까지 이어지는 경로를 따라가며 각 지점의 방어 책임을 나눈다. 취약점이 생기는 원리는 제7장에서 다뤘으므로, 여기서는 운영 중인 웹 서비스와 API, 데이터베이스를 어떻게 설계하고 설정해야 피해가 줄어드는지에 집중한다. 핵심 원칙은 단순하다. 클라이언트가 보낸 값은 신뢰하지 않고, 권한은 서버가 요청마다 확인하며, 데이터베이스 계정과 화면에 내보내는 정보는 꼭 필요한 만큼만 허용한다.</p>
+<h2>학습목표</h2>
+<ul><li>브라우저·웹 서버·애플리케이션 서버·데이터베이스로 이어지는 구조와 그 사이의 신뢰 경계를 설명할 수 있다.</li><li>쿠키 속성과 세션 식별자 보호, 보안 헤더와 콘텐츠 보안 정책(CSP)의 역할을 구분해 설정할 수 있다.</li><li>REST API의 인증과 인가를 나누어 설계하고, API 키·토큰 관리와 요청 제한으로 남용을 줄일 수 있다.</li><li>WAF·봇 방어·CDN이 각각 맡는 역할과 한계를 설명하고, 원본 서버 우회를 막는 배치를 설계할 수 있다.</li><li>데이터베이스 계정의 최소 권한, 파라미터화 쿼리, 암호화와 감사 로그를 조합해 데이터 보호 계층을 구성할 수 있다.</li><li>개인정보와 민감정보를 식별·분류하고, 마스킹·토큰화·가명처리와 DLP, 테스트 환경 관리로 유출 범위를 줄일 수 있다.</li></ul>
+<h2>핵심 질문</h2>
+<ul><li>화면에서 입력 검사를 마쳤는데도 서버에서 다시 검사해야 하는 이유는 무엇인가?</li><li>세션 쿠키 하나가 왜 비밀번호에 버금가는 열쇠가 되는가?</li><li>인증에 성공한 사용자의 API 요청을 왜 다시 인가 검사해야 하는가?</li><li>WAF를 설치하면 애플리케이션의 입력 검증과 패치는 덜 중요해지는가?</li><li>데이터베이스가 암호화되어 있어도 대량 조회 유출이 가능한 이유는 무엇인가?</li><li>개발·테스트 환경에 운영 데이터를 그대로 복사하면 어떤 위험이 생기는가?</li></ul>
+<h2>도입 사례: 결제 페이지에서 새어 나간 카드 정보</h2>
+<aside class="case"><strong>사례 1 · 실제 사례 · 항공·전자상거래</strong> — 2018년 영국 항공사 British Airways의 예약 웹사이트와 모바일 앱에서 고객의 이름, 주소, 결제 카드 번호와 보안 코드 등이 유출됐다. 영국 정보위원회(ICO) 조사에 따르면 공격자는 외부 협력업체 직원의 탈취된 자격 증명으로 내부망에 들어와 권한을 넓혔고, 결제 페이지의 자바스크립트를 바꿔 고객이 입력한 카드 정보를 공격자 서버로도 복사해 보냈다. 이런 웹 스키밍 수법은 Magecart 계열 공격으로 알려졌다. 예약 자체는 정상적으로 완료됐기 때문에 고객은 이상을 알아채기 어려웠다. ICO는 약 429,612명의 개인정보에 접근이 가능했던 것으로 판단하고, 이후 2,000만 파운드의 과징금을 부과했다.</aside>
+<p>이 사례가 보여 주는 점은 세 가지다. 첫째, 결제 화면은 브라우저에서 실행되는 스크립트까지 포함해 보호해야 하며, 페이지가 정상으로 보인다는 사실이 안전을 보장하지 않는다. 둘째, 외부 업체 계정과 관리자 권한, 평문으로 남은 카드 정보처럼 서로 다른 약점이 이어지면 피해가 커진다. 셋째, 스크립트 변경 감지와 CSP, 외부 전송 목적지 제한 같은 애플리케이션 계층 통제가 있었다면 유출 경로를 더 일찍 끊을 수 있었다.</p>
+<h2>9.1 웹 서비스 구조와 신뢰 경계</h2>
+<p>웹 서비스는 하나의 프로그램이 아니라 여러 구성 요소가 요청을 주고받는 구조다. 각 구성 요소가 무엇을 믿고 무엇을 검증해야 하는지를 정하는 일이 보안 설계의 출발점이다. 그림 9-1은 대표적인 구조와 신뢰 경계를 보여 준다.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="100%" style="height:auto" role="img" aria-label="웹 서비스 구조와 신뢰 경계">
+<style>text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif;fill:#1c2430}.t{font-size:22px;font-weight:700}.h{font-size:17px;font-weight:700}.s{font-size:14px}.xs{font-size:13px}.w{fill:#fff}.mut{fill:#5b6b66}</style>
+<rect width="880" height="560" fill="#f2f8f5"/>
+<text x="440" y="38" text-anchor="middle" class="t">웹 서비스 구조와 신뢰 경계</text>
+<rect x="28" y="78" width="190" height="210" rx="16" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="8 6"/>
+<rect x="42" y="65" width="142" height="26" rx="8" fill="#fff7e0" stroke="#d97706"/>
+<text x="113.0" y="83" text-anchor="middle" class="xs">신뢰할 수 없음</text>
+<rect x="48" y="112" width="150" height="92" rx="12" fill="#fff7e0" stroke="#d97706" stroke-width="2"/>
+<text x="123.0" y="142" text-anchor="middle" class="h">브라우저</text>
+<text x="123.0" y="166" text-anchor="middle" class="s">사용자 입력</text>
+<text x="123.0" y="186" text-anchor="middle" class="s">스크립트 실행</text>
+<rect x="48" y="222" width="150" height="48" rx="12" fill="#fff7e0" stroke="#d97706" stroke-width="2"/>
+<text x="123.0" y="252.0" text-anchor="middle" class="h">모바일 앱</text>
+<path d="M198 158 H238" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M228 152 L238 158 L228 164" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="238" y="78" width="400" height="210" rx="16" fill="none" stroke="#0e7c66" stroke-width="2.5" stroke-dasharray="8 6"/>
+<rect x="252" y="65" width="232" height="26" rx="8" fill="#fff7e0" stroke="#0e7c66"/>
+<text x="368.0" y="83" text-anchor="middle" class="xs">인터넷 경계 · 검증 지점</text>
+<rect x="258" y="112" width="150" height="92" rx="12" fill="#0e7c66" stroke="#94a3b8" stroke-width="2"/>
+<text x="333.0" y="142" text-anchor="middle" class="h w">CDN · WAF</text>
+<text x="333.0" y="166" text-anchor="middle" class="s w">요청 필터링</text>
+<text x="333.0" y="186" text-anchor="middle" class="s w">속도 제한</text>
+<path d="M408 158 H448" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M438 152 L448 158 L438 164" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="448" y="112" width="160" height="92" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="528.0" y="142" text-anchor="middle" class="h">웹 서버</text>
+<text x="528.0" y="166" text-anchor="middle" class="s">정적 파일</text>
+<text x="528.0" y="186" text-anchor="middle" class="s">요청 전달</text>
+<text x="440" y="242" text-anchor="middle" class="s">모든 입력은 서버에서 다시 검증</text>
+<path d="M608 158 H648" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M638 152 L648 158 L638 164" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="638" y="78" width="214" height="210" rx="16" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="8 6"/>
+<rect x="652" y="65" width="97" height="26" rx="8" fill="#fff7e0" stroke="#d97706"/>
+<text x="700.5" y="83" text-anchor="middle" class="xs">내부 영역</text>
+<rect x="658" y="104" width="174" height="76" rx="12" fill="#1c2430" stroke="#94a3b8" stroke-width="2"/>
+<text x="745.0" y="134" text-anchor="middle" class="h w">애플리케이션 서버</text>
+<text x="745.0" y="158" text-anchor="middle" class="s w">업무 로직 · 인가</text>
+<rect x="658" y="202" width="174" height="68" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="745.0" y="232" text-anchor="middle" class="h">데이터베이스</text>
+<text x="745.0" y="256" text-anchor="middle" class="s">계정별 최소 권한</text>
+<path d="M745 180 V202" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M739 192 L745 202 L751 192" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="70" y="330" width="210" height="86" rx="12" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+<text x="175.0" y="360" text-anchor="middle" class="h">외부 스크립트</text>
+<text x="175.0" y="384" text-anchor="middle" class="s">광고 · 분석 · 결제 위젯</text>
+<rect x="335" y="330" width="210" height="86" rx="12" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+<text x="440.0" y="360" text-anchor="middle" class="h">외부 API</text>
+<text x="440.0" y="384" text-anchor="middle" class="s">지도 · 결제 · 본인확인</text>
+<rect x="600" y="330" width="210" height="86" rx="12" fill="#ffffff" stroke="#0e7c66" stroke-width="2"/>
+<text x="705.0" y="360" text-anchor="middle" class="h">관리자 화면</text>
+<text x="705.0" y="384" text-anchor="middle" class="s">별도 인증 · 접근 제한</text>
+<text x="175" y="318" text-anchor="middle" class="xs mut">페이지 안에서 실행됨</text>
+<text x="440" y="318" text-anchor="middle" class="xs mut">응답도 입력으로 취급</text>
+<text x="705" y="318" text-anchor="middle" class="xs mut">일반 사용자와 분리</text>
+<rect x="60" y="452" width="760" height="52" rx="10" fill="#fff7e0" stroke="#d97706" stroke-width="1.5"/>
+<text x="440" y="485" text-anchor="middle" class="s">신뢰 경계를 넘는 데이터는 출처와 무관하게 검증하고, 권한은 서버가 최종 판단한다</text>
+</svg><figcaption class="cap">그림 9-1. 웹 서비스 구조와 신뢰 경계. 브라우저와 외부 스크립트·외부 API 응답은 신뢰할 수 없는 쪽에 두고, 경계를 넘는 모든 데이터는 서버에서 검증한다.</figcaption></figure>
+<h3>9.1.1 브라우저·웹 서버·애플리케이션 서버·DB 구조</h3>
+<p>사용자가 보는 화면은 브라우저가 HTML, CSS, 자바스크립트를 받아 실행한 결과다. 웹 서버는 주로 정적 파일을 제공하고 요청을 뒤쪽 애플리케이션 서버로 전달하며, 애플리케이션 서버는 로그인 확인, 주문 처리, 권한 판단 같은 업무 로직을 수행한다. 데이터베이스(DB)는 회원, 주문, 게시글 같은 데이터를 저장하고 질의에 답한다. 여기에 이미지와 정적 파일을 가까운 곳에서 제공하는 CDN, 공격성 요청을 거르는 WAF, 결제·지도·본인확인을 맡는 외부 API가 붙으면 구조는 더 복잡해진다.</p>
+<p>구성 요소마다 맡는 보안 책임이 다르다. 브라우저는 화면 표시와 사용자 편의를 맡지만 최종 판단을 맡을 수 없고, 웹 서버는 불필요한 파일과 디렉터리 노출을 막아야 하며, 애플리케이션 서버는 인증·인가와 입력 검증을 확정해야 한다. 데이터베이스는 애플리케이션 서버의 계정으로만 접속을 허용하고, 그 계정에도 필요한 테이블과 작업만 열어 두어야 한다. 관리자 화면은 일반 사용자 화면과 경로, 인증, 접근 허용 범위를 분리하는 편이 안전하다.</p>
+<h3>9.1.2 HTTP 요청·응답과 상태 관리</h3>
+<p>HTTP는 기본적으로 상태를 기억하지 않는 프로토콜이다. 서버는 요청 하나만으로는 이전 요청과 같은 사용자인지를 알 수 없으므로, 쿠키나 토큰으로 세션을 이어 붙인다. 요청에는 메서드와 경로, 헤더, 본문이 담기고, 응답에는 상태 코드와 헤더, 본문이 담긴다. </p>
+<p>상태를 어디에 두는지도 설계 선택이다. 서버 세션 방식은 서버가 세션 정보를 보관하고 브라우저에는 식별자만 주므로 강제 로그아웃과 폐기가 쉽다. 토큰 방식은 서버가 서명을 검증해 상태를 확인하므로 확장에 유리하지만, 발급된 토큰을 만료 전에 거두는 일이 까다롭다. 어느 방식을 택하든 전송 구간 암호화, 만료 관리, 권한 변경 시 재발급 같은 기본기는 같다. 응답 헤더와 캐시 설정도 함께 봐야 한다. 개인정보가 담긴 응답이 공유 캐시에 남으면 다른 사용자에게 전달될 수 있으므로, 민감한 응답에는 캐시 금지를 명시해야 한다.</p>
+<h3>9.1.3 클라이언트 측 검증을 신뢰할 수 없는 이유</h3>
+<p>브라우저에서 실행되는 코드는 사용자의 기기 안에 있다. 화면에서 입력 길이를 제한하고 버튼을 숨기고 가격을 계산해 보여 줘도, 공격자는 브라우저를 거치지 않고 요청을 직접 만들어 보낼 수 있다. 개발자 도구로 값을 바꾸는 일도 어렵지 않다. 따라서 클라이언트 측 검증은 사용자 경험을 돕는 장치일 뿐 보안 통제가 아니다. 가격, 할인율, 권한, 소유자 식별자처럼 판단의 근거가 되는 값은 서버가 자기 데이터로 다시 계산하고 확인해야 한다.</p>
+<p>같은 원리가 외부에서 받아 오는 데이터에도 적용된다. 제휴사 API의 응답, 사용자가 올린 파일 이름, 다른 시스템에서 동기화된 회원 정보는 모두 입력이다. 형식이 예상과 다를 때 안전하게 거부하고, 길이와 문자 집합, 허용 범위를 검사한 뒤 사용해야 한다. 허용 목록 방식, 즉 허용할 값만 통과시키고 나머지를 거부하는 방식이 차단 목록보다 안전하다. 차단 목록은 새로운 변형을 놓치기 쉽기 때문이다.</p>
+<aside class="case"><strong>사례 2 · 가상 사례 · 대학</strong> — 한 대학의 수강 신청 시스템은 화면에서 정원 초과 과목의 신청 버튼을 비활성화했다. 그러나 서버는 신청 요청을 받을 때 정원과 선수 과목을 다시 확인하지 않았다. 일부 학생이 요청을 직접 보내 정원을 넘겨 신청했고, 학과 사무실은 개강 뒤에야 명단 불일치를 발견했다. 화면의 비활성화는 안내였을 뿐 통제가 아니었던 것이다. 서버에서 정원, 중복 신청, 자격을 하나의 거래 단위로 다시 확인하도록 고친 뒤에야 문제가 사라졌다.</aside>
+<h2>9.2 쿠키와 세션 보안</h2>
+<p>로그인 상태를 유지하는 쿠키와 세션은 편리함과 위험을 함께 가져온다. 세션 식별자를 가진 사람은 사실상 로그인한 사용자로 취급되므로, 그 값을 어떻게 만들고 전달하고 폐기하는지가 계정 보안의 핵심이다. 그림 9-2는 쿠키·세션 보호와 브라우저 사용 규칙을 정하는 보안 헤더의 관계를 보여 준다.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="100%" style="height:auto" role="img" aria-label="쿠키·세션 보안과 보안 헤더 / CSP">
+<style>text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif;fill:#1c2430}.t{font-size:22px;font-weight:700}.h{font-size:17px;font-weight:700}.s{font-size:14px}.xs{font-size:13px}.w{fill:#fff}.mut{fill:#5b6b66}</style>
+<rect width="880" height="560" fill="#f2f8f5"/>
+<text x="440" y="38" text-anchor="middle" class="t">쿠키·세션 보안과 보안 헤더 / CSP</text>
+<rect x="55" y="92" width="220" height="110" rx="12" fill="#fff7e0" stroke="#d97706" stroke-width="2"/>
+<text x="165.0" y="122" text-anchor="middle" class="h">브라우저</text>
+<text x="165.0" y="146" text-anchor="middle" class="s">세션 쿠키 보관</text>
+<text x="165.0" y="166" text-anchor="middle" class="s">스크립트 실행</text>
+<rect x="605" y="92" width="220" height="110" rx="12" fill="#1c2430" stroke="#94a3b8" stroke-width="2"/>
+<text x="715.0" y="122" text-anchor="middle" class="h w">서버</text>
+<text x="715.0" y="146" text-anchor="middle" class="s w">세션 상태 관리</text>
+<text x="715.0" y="166" text-anchor="middle" class="s w">권한 최종 판단</text>
+<path d="M275 128 H605" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M595 122 L605 128 L595 134" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<text x="440.0" y="120" text-anchor="middle" class="xs mut">로그인 성공</text>
+<path d="M605 172 H275" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M265 166 L275 172 L265 178" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<text x="440.0" y="164" text-anchor="middle" class="xs mut">Set-Cookie · 보안 헤더</text>
+<rect x="330" y="225" width="220" height="76" rx="12" fill="#0e7c66" stroke="#94a3b8" stroke-width="2"/>
+<text x="440.0" y="255" text-anchor="middle" class="h w">세션 식별자</text>
+<text x="440.0" y="279" text-anchor="middle" class="s w">추측 불가능한 무작위 값</text>
+<rect x="45" y="345" width="250" height="118" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="170.0" y="375" text-anchor="middle" class="h">쿠키 속성</text>
+<text x="170.0" y="399" text-anchor="middle" class="s">Secure · HttpOnly</text>
+<text x="170.0" y="419" text-anchor="middle" class="s">SameSite · Path 제한</text>
+<text x="170.0" y="439" text-anchor="middle" class="s">만료와 재발급 관리</text>
+<rect x="315" y="345" width="250" height="118" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="440.0" y="375" text-anchor="middle" class="h">보안 헤더</text>
+<text x="440.0" y="399" text-anchor="middle" class="s">HSTS · X-Content-Type-Options</text>
+<text x="440.0" y="419" text-anchor="middle" class="s">Referrer-Policy</text>
+<text x="440.0" y="439" text-anchor="middle" class="s">프레임 삽입 제한</text>
+<rect x="585" y="345" width="250" height="118" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="710.0" y="375" text-anchor="middle" class="h">CSP</text>
+<text x="710.0" y="399" text-anchor="middle" class="s">허용 출처만 실행·연결</text>
+<text x="710.0" y="419" text-anchor="middle" class="s">인라인 스크립트 제한</text>
+<text x="710.0" y="439" text-anchor="middle" class="s">위반 보고 수집</text>
+<rect x="60" y="488" width="760" height="52" rx="10" fill="#fff7e0" stroke="#d97706" stroke-width="1.5"/>
+<text x="440" y="521" text-anchor="middle" class="s">쿠키는 열쇠, 헤더는 브라우저 사용 규칙이다. 둘 다 서버 응답에서 정확히 설정한다</text>
+</svg><figcaption class="cap">그림 9-2. 쿠키·세션 보안과 보안 헤더 / CSP. 쿠키 속성은 세션 열쇠의 노출을 줄이고, 보안 헤더와 CSP는 브라우저가 페이지와 자원을 다루는 규칙을 정한다.</figcaption></figure>
+<h3>9.2.1 쿠키 속성과 세션 식별자 보호</h3>
+<p>세션 식별자는 추측할 수 없는 긴 무작위 값이어야 하고, 사용자 정보나 권한을 그대로 담아서는 안 된다. 로그인에 성공한 순간과 권한이 바뀌는 순간에는 새 식별자로 교체하고, 로그아웃과 비밀번호 변경 시에는 서버 쪽 세션을 무효화해야 한다. 일정 시간 사용하지 않은 세션과 오래된 세션에는 만료를 적용하며, 중요한 작업 앞에서는 비밀번호나 다단계 인증으로 다시 확인하는 단계별 인증이 유효하다.</p>
+<p>쿠키 속성은 식별자가 새어 나갈 경로를 줄인다. Secure는 암호화된 연결에서만 쿠키를 보내게 하고, HttpOnly는 자바스크립트가 쿠키 값을 읽지 못하게 하며, SameSite는 다른 사이트에서 시작된 요청에 쿠키가 실리는 범위를 제한한다. Path와 Domain은 쿠키가 전송될 범위를 좁히고, 만료 설정은 오래 남은 쿠키를 정리한다. 세션 쿠키에는 접두사 규칙을 적용해 하위 도메인이 같은 이름의 쿠키를 덮어쓰는 일을 막을 수도 있다. 아래 표는 주요 속성과 설정 방향을 정리한 것이다.</p>
+<div class="tw"><table><thead><tr><th>쿠키 속성</th><th>역할</th><th>설정 방향</th></tr></thead><tbody><tr><td>Secure</td><td>HTTPS 연결에서만 전송</td><td>세션 쿠키에 항상 적용</td></tr><tr><td>HttpOnly</td><td>자바스크립트의 쿠키 읽기 차단</td><td>세션 쿠키에 항상 적용</td></tr><tr><td>SameSite</td><td>교차 사이트 요청에 쿠키 포함 범위 제한</td><td>기본은 Lax, 민감하면 Strict 검토</td></tr><tr><td>Path·Domain</td><td>쿠키가 전송되는 경로와 도메인 범위</td><td>필요한 범위로 좁게 지정</td></tr><tr><td>Max-Age·Expires</td><td>쿠키 보관 기간</td><td>업무 성격에 맞게 짧게 설정</td></tr><tr><td>__Host- 접두사</td><td>Secure, Path=/, Domain 미지정을 강제</td><td>세션 쿠키 이름에 적용 검토</td></tr></tbody></table></div>
+<h3>9.2.2 세션 고정·하이재킹 공격</h3>
+<p>세션 고정은 공격자가 미리 정한 세션 식별자를 피해자가 사용하게 만든 뒤, 그 식별자로 로그인된 세션에 접근하는 수법이다. 로그인 전후 식별자를 교체하면 이 경로가 끊긴다. 세션 하이재킹은 이미 로그인된 세션 식별자를 훔쳐 사용하는 것으로, 암호화되지 않은 연결에서의 도청, 스크립트 삽입을 통한 탈취, 기기에 남은 쿠키 파일 유출이 원인이 된다. HttpOnly는 스크립트가 값을 읽는 경로는 막지만, 삽입된 스크립트가 피해자의 브라우저 안에서 요청을 보내는 행위 자체까지 막지는 못하므로 출력 인코딩과 CSP가 함께 필요하다.</p>
+<p>방어는 식별자 보호와 이상 탐지를 함께 둔다. 접속 환경이 갑자기 바뀌거나 같은 세션이 서로 먼 지역에서 동시에 쓰이면 재인증을 요구하거나 세션을 종료할 수 있다. </p>
+<h3>9.2.3 보안 헤더와 콘텐츠 보안 정책(CSP)</h3>
+<p>보안 헤더는 서버가 응답에 실어 보내는 브라우저 사용 규칙이다. Strict-Transport-Security(HSTS)는 브라우저가 이후 접속을 HTTPS로만 하도록 기억하게 하고, X-Content-Type-Options는 파일 형식을 임의로 추측해 실행하는 일을 막으며, Referrer-Policy는 다른 사이트로 이동할 때 주소 정보가 얼마나 넘어가는지 정한다. 프레임 삽입 제한 헤더는 다른 사이트가 페이지를 투명하게 겹쳐 클릭을 속이는 공격을 어렵게 한다.</p>
+<p>콘텐츠 보안 정책(CSP)은 페이지에서 실행할 스크립트와 불러올 자원의 출처를 허용 목록으로 제한한다. 결제 페이지처럼 민감한 화면에서는 외부 스크립트를 최소로 줄이고, 허용 출처를 좁게 적으며, 위반 보고를 수집해 이상한 삽입 시도를 조기에 알아채야 한다. 도입 초기에는 보고만 받는 모드로 실제 자원 사용을 파악한 뒤 차단 모드로 전환하면 서비스 중단 위험을 줄일 수 있다. 아래는 보안 헤더 설정의 예다. 실제 값은 서비스의 자원 구성에 맞게 조정해야 한다.</p>
+<pre><code>Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Content-Security-Policy: default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; frame-ancestors &#x27;none&#x27;
+Set-Cookie: __Host-session=값; Path=/; Secure; HttpOnly; SameSite=Lax</code></pre>
+<div class="tw"><table><thead><tr><th>보안 헤더</th><th>막으려는 문제</th><th>주의점</th></tr></thead><tbody><tr><td>Strict-Transport-Security</td><td>HTTPS를 HTTP로 낮추는 연결 가로채기</td><td>적용 전 HTTPS 전면 전환 확인</td></tr><tr><td>Content-Security-Policy</td><td>허용되지 않은 스크립트 실행과 외부 전송</td><td>보고 모드로 점검 후 차단 전환</td></tr><tr><td>X-Content-Type-Options</td><td>파일 형식 추측으로 인한 실행</td><td>값은 nosniff로 고정</td></tr><tr><td>Referrer-Policy</td><td>주소에 담긴 정보의 외부 유출</td><td>외부 연동에 필요한 범위만 허용</td></tr><tr><td>프레임 삽입 제한</td><td>클릭 속임과 화면 겹치기</td><td>삽입이 필요한 서비스는 출처를 명시</td></tr></tbody></table></div>
+<h2>9.3 API 보안</h2>
+<p>모바일 앱과 웹 화면, 제휴 시스템은 대부분 API로 서버와 대화한다. API는 화면 뒤에 숨은 통로가 아니라 그 자체가 공개된 입구이므로, 화면에서 보이지 않는 기능도 API로는 호출될 수 있다고 가정해야 한다. 그림 9-3은 인증, 인가, 남용 방어가 요청 처리의 어느 지점에 놓이는지 보여 준다.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="100%" style="height:auto" role="img" aria-label="API 인증·인가와 남용 방어">
+<style>text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif;fill:#1c2430}.t{font-size:22px;font-weight:700}.h{font-size:17px;font-weight:700}.s{font-size:14px}.xs{font-size:13px}.w{fill:#fff}.mut{fill:#5b6b66}</style>
+<rect width="880" height="560" fill="#f2f8f5"/>
+<text x="440" y="38" text-anchor="middle" class="t">API 인증·인가와 남용 방어</text>
+<rect x="40" y="110" width="160" height="96" rx="12" fill="#fff7e0" stroke="#d97706" stroke-width="2"/>
+<text x="120.0" y="140" text-anchor="middle" class="h">API 클라이언트</text>
+<text x="120.0" y="164" text-anchor="middle" class="s">웹 · 모바일</text>
+<text x="120.0" y="184" text-anchor="middle" class="s">제휴 시스템</text>
+<path d="M200 158 H240" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M230 152 L240 158 L230 164" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="240" y="96" width="190" height="124" rx="12" fill="#0e7c66" stroke="#94a3b8" stroke-width="2"/>
+<text x="335.0" y="126" text-anchor="middle" class="h w">API 게이트웨이</text>
+<text x="335.0" y="150" text-anchor="middle" class="s w">인증 확인</text>
+<text x="335.0" y="170" text-anchor="middle" class="s w">요청 제한</text>
+<text x="335.0" y="190" text-anchor="middle" class="s w">입력 크기 제한</text>
+<path d="M430 158 H470" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M460 152 L470 158 L460 164" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="470" y="96" width="180" height="124" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="560.0" y="126" text-anchor="middle" class="h">API 서비스</text>
+<text x="560.0" y="150" text-anchor="middle" class="s">객체별 인가</text>
+<text x="560.0" y="170" text-anchor="middle" class="s">업무 규칙 검증</text>
+<text x="560.0" y="190" text-anchor="middle" class="s">응답 최소화</text>
+<path d="M650 158 H690" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M680 152 L690 158 L680 164" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="690" y="110" width="150" height="96" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="765.0" y="140" text-anchor="middle" class="h">데이터베이스</text>
+<text x="765.0" y="164" text-anchor="middle" class="s">최소 권한 계정</text>
+<rect x="55" y="275" width="235" height="105" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="172.5" y="305" text-anchor="middle" class="h">인증</text>
+<text x="172.5" y="329" text-anchor="middle" class="s">누구인가</text>
+<text x="172.5" y="349" text-anchor="middle" class="s">토큰 서명·만료·대상 확인</text>
+<rect x="322" y="275" width="235" height="105" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="439.5" y="305" text-anchor="middle" class="h">인가</text>
+<text x="439.5" y="329" text-anchor="middle" class="s">무엇을 해도 되는가</text>
+<text x="439.5" y="349" text-anchor="middle" class="s">소유자·역할·상태 확인</text>
+<rect x="590" y="275" width="235" height="105" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="707.5" y="305" text-anchor="middle" class="h">남용 방어</text>
+<text x="707.5" y="329" text-anchor="middle" class="s">속도·횟수 제한</text>
+<text x="707.5" y="349" text-anchor="middle" class="s">자동화 탐지 · 경보</text>
+<rect x="60" y="425" width="760" height="52" rx="10" fill="#fff7e0" stroke="#d97706" stroke-width="1.5"/>
+<text x="440" y="458" text-anchor="middle" class="s">인증에 성공해도 모든 객체에 접근할 수 있는 것은 아니다. 요청마다 인가를 확인한다</text>
+<text x="440" y="512" text-anchor="middle" class="s">키와 토큰은 코드·로그·주소창에 남기지 않고, 노출 시 즉시 폐기·교체한다</text>
+</svg><figcaption class="cap">그림 9-3. API 인증·인가와 남용 방어. 게이트웨이에서 인증과 요청 제한을 처리하고, 서비스 안에서 객체별 인가와 업무 규칙을 확정한다.</figcaption></figure>
+<h3>9.3.1 REST API 인증과 인가</h3>
+<p>인증은 요청자가 누구인지 확인하는 일이고, 인가는 그 요청자가 해당 자원에 해당 작업을 해도 되는지 판단하는 일이다. API에서는 이 둘이 자주 섞여 사고가 난다. 로그인한 사용자가 자기 주문 번호를 다른 번호로 바꿔 조회했는데 서버가 소유자를 확인하지 않으면, 인증은 통과했지만 인가가 빠진 것이다. 자원 식별자를 추측하기 어렵게 만드는 것만으로는 부족하고, 요청마다 소유자와 역할, 자원의 상태를 확인해야 한다.</p>
+<p>응답 설계도 인가의 일부다. 목록 조회에서 전체 필드를 반환한 뒤 화면에서 일부만 보여 주는 방식은, API 응답을 직접 보는 사람에게 숨긴 정보를 그대로 넘긴다. 필요한 필드만 골라 반환하고, 관리자 전용 필드는 별도 경로와 권한으로 분리해야 한다. </p>
+<h3>9.3.2 API 키·토큰 관리</h3>
+<p>API 키는 주로 호출하는 시스템이나 애플리케이션을 식별하고 사용량을 재는 데 쓰이며, 사용자 인증을 대신하지 않는다. 브라우저와 모바일 앱에 심은 키는 누구나 꺼내 볼 수 있으므로 비밀값으로 취급해서는 안 된다. 서버 간 연동에 쓰는 키와 토큰은 코드 저장소, 로그, 주소창에 남기지 않고 비밀 관리 도구에서 주입하며, 용도별로 나누어 발급해 하나가 노출돼도 전체를 교체하지 않도록 한다. 노출이 의심되면 즉시 폐기하고 새 값으로 교체할 수 있는 절차가 미리 준비되어 있어야 한다.</p>
+<p>사용자 토큰은 서명과 만료, 발급 대상과 사용 대상을 검증해야 한다. 토큰에 담긴 권한 정보만 믿고 서버 기록과 대조하지 않으면, 권한이 회수된 뒤에도 토큰이 살아 있는 동안 접근이 이어진다. 만료 시간을 짧게 두고 갱신 토큰을 따로 관리하며, 로그아웃과 비밀번호 변경 시 갱신 경로를 끊는 설계가 일반적이다.</p>
+<h3>9.3.3 요청 제한과 API 남용 방어</h3>
+<p>정상 기능도 대량으로 반복되면 남용이 된다. 쿠폰 발급, 재고 조회, 인증번호 발송, 비밀번호 찾기 같은 기능은 자동화 프로그램의 표적이 되기 쉽다. 요청 제한은 계정, 주소, 기기, 자원 단위로 횟수와 속도를 정해 초과분을 늦추거나 거부하는 장치다. 다만 공용 네트워크 뒤의 다수 사용자가 같은 주소로 보일 수 있어, 주소 하나만으로 강하게 막으면 정상 이용까지 끊긴다. 여러 신호를 조합하고, 단계적으로 지연과 추가 확인을 적용하는 방식이 현실적이다.</p>
+<p>남용 방어는 비용 구조를 바꾸는 일이기도 하다. 비싼 조회 연산에는 페이지 크기와 조회 범위의 상한을 두고, 대량 내보내기에는 승인과 기록을 붙이며, 인증 관련 기능에는 실패 횟수 제한과 알림을 둔다. 아래 표는 API를 점검할 때 확인할 항목을 정리한 것이다.</p>
+<div class="tw"><table><thead><tr><th>점검 항목</th><th>확인할 내용</th><th>실패 시 위험</th></tr></thead><tbody><tr><td>인증</td><td>모든 경로에 인증이 적용되는가, 토큰 만료와 서명을 검증하는가</td><td>비로그인 접근과 위조 토큰 수용</td></tr><tr><td>객체 인가</td><td>자원마다 소유자와 역할을 확인하는가</td><td>다른 사용자의 데이터 조회·변경</td></tr><tr><td>응답 범위</td><td>필요한 필드만 반환하는가</td><td>숨긴 개인정보와 내부 정보 노출</td></tr><tr><td>입력 제한</td><td>크기, 형식, 조회 범위 상한이 있는가</td><td>과부하와 비정상 데이터 저장</td></tr><tr><td>요청 제한</td><td>계정·주소·자원 단위 제한과 경보가 있는가</td><td>자동화 남용과 자원 고갈</td></tr><tr><td>키·토큰 보관</td><td>코드와 로그에 비밀값이 남지 않는가</td><td>키 탈취로 인한 무단 호출</td></tr><tr><td>이전 버전</td><td>구버전 API에도 같은 검사가 적용되는가</td><td>점검 사각지대를 통한 우회</td></tr></tbody></table></div>
+<aside class="case"><strong>사례 3 · 가상 사례 · 게임</strong> — 한 모바일 게임의 아이템 교환 API는 로그인 여부만 확인하고 교환 대상 아이템의 소유자를 확인하지 않았다. 일부 이용자가 다른 이용자의 아이템 식별자를 넣어 교환을 성사시켰고, 운영팀은 신고가 쌓인 뒤에야 이상 거래를 발견했다. 인증과 인가를 혼동한 전형적인 사고였다. 이후 교환 요청마다 소유자, 거래 상태, 중복 요청 여부를 서버에서 확인하고, 고가 아이템 거래에는 추가 확인과 기록을 붙였다.</aside>
+<h2>9.4 웹 애플리케이션 방어 장비</h2>
+<p>애플리케이션 코드의 검증이 기본이지만, 운영 환경에서는 앞단에 방어 장비를 두어 공격성 트래픽을 줄이고 패치 적용까지의 시간을 버는 전략이 함께 쓰인다. 장비의 역할과 한계를 정확히 아는 것이 과신을 막는다. 그림 9-4는 CDN, WAF, 원본 서버의 배치를 보여 준다.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="100%" style="height:auto" role="img" aria-label="WAF · 봇 방어 · CDN 배치">
+<style>text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif;fill:#1c2430}.t{font-size:22px;font-weight:700}.h{font-size:17px;font-weight:700}.s{font-size:14px}.xs{font-size:13px}.w{fill:#fff}.mut{fill:#5b6b66}</style>
+<rect width="880" height="560" fill="#f2f8f5"/>
+<text x="440" y="38" text-anchor="middle" class="t">WAF · 봇 방어 · CDN 배치</text>
+<rect x="40" y="105" width="170" height="86" rx="12" fill="#e6f4f0" stroke="#0e7c66" stroke-width="2"/>
+<text x="125.0" y="135" text-anchor="middle" class="h">정상 사용자</text>
+<text x="125.0" y="159" text-anchor="middle" class="s">브라우저 · 앱</text>
+<rect x="40" y="225" width="170" height="86" rx="12" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+<text x="125.0" y="255" text-anchor="middle" class="h">자동화 공격</text>
+<text x="125.0" y="279" text-anchor="middle" class="s">봇 · 대량 요청</text>
+<path d="M210 148 H255" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M245 164 L255 170 L245 176" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<path d="M210 268 H255" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M245 199 L255 205 L245 211" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="255" y="120" width="185" height="150" rx="12" fill="#0e7c66" stroke="#94a3b8" stroke-width="2"/>
+<text x="347.5" y="150" text-anchor="middle" class="h w">CDN 엣지</text>
+<text x="347.5" y="174" text-anchor="middle" class="s w">캐시 · 분산</text>
+<text x="347.5" y="194" text-anchor="middle" class="s w">대량 트래픽 흡수</text>
+<text x="347.5" y="214" text-anchor="middle" class="s w">지역·속도 제한</text>
+<path d="M440 195 H485" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M475 189 L485 195 L475 201" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="485" y="120" width="170" height="150" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="570.0" y="150" text-anchor="middle" class="h">WAF</text>
+<text x="570.0" y="174" text-anchor="middle" class="s">공격 패턴 차단</text>
+<text x="570.0" y="194" text-anchor="middle" class="s">가상 패치</text>
+<text x="570.0" y="214" text-anchor="middle" class="s">봇 신호 분석</text>
+<path d="M655 195 H700" stroke="#0e7c66" stroke-width="3" fill="none"/><path d="M690 189 L700 195 L690 201" stroke="#0e7c66" stroke-width="3" fill="none"/>
+<rect x="700" y="135" width="145" height="120" rx="12" fill="#1c2430" stroke="#94a3b8" stroke-width="2"/>
+<text x="772.5" y="165" text-anchor="middle" class="h w">원본 서버</text>
+<text x="772.5" y="189" text-anchor="middle" class="s w">애플리케이션</text>
+<text x="772.5" y="209" text-anchor="middle" class="s w">직접 접근 차단</text>
+<rect x="70" y="365" width="220" height="92" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="180.0" y="395" text-anchor="middle" class="h">우회 방지</text>
+<text x="180.0" y="419" text-anchor="middle" class="s">원본 주소 은닉</text>
+<text x="180.0" y="439" text-anchor="middle" class="s">엣지에서만 접속 허용</text>
+<rect x="330" y="365" width="220" height="92" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="440.0" y="395" text-anchor="middle" class="h">운영 방식</text>
+<text x="440.0" y="419" text-anchor="middle" class="s">탐지 모드에서 시작</text>
+<text x="440.0" y="439" text-anchor="middle" class="s">오탐 검토 후 차단 강화</text>
+<rect x="590" y="365" width="220" height="92" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<text x="700.0" y="395" text-anchor="middle" class="h">로그와 경보</text>
+<text x="700.0" y="419" text-anchor="middle" class="s">차단 사유 기록</text>
+<text x="700.0" y="439" text-anchor="middle" class="s">공격 변화 추적</text>
+<rect x="60" y="488" width="760" height="52" rx="10" fill="#fff7e0" stroke="#d97706" stroke-width="1.5"/>
+<text x="440" y="521" text-anchor="middle" class="s">장비는 애플리케이션의 입력 검증과 인가를 대신하지 않는다. 앞단에서 줄이고 뒤에서 확정한다</text>
+</svg><figcaption class="cap">그림 9-4. WAF · 봇 방어 · CDN 배치. 엣지에서 대량 트래픽을 흡수하고 WAF에서 공격 패턴을 거르되, 원본 서버의 직접 접근을 막아야 우회를 방지할 수 있다.</figcaption></figure>
+<h3>9.4.1 웹 애플리케이션 방화벽(WAF)</h3>
+<p>WAF는 HTTP 요청의 경로, 헤더, 본문을 검사해 알려진 공격 패턴과 비정상 형식을 차단하는 장비다. 네트워크 방화벽이 주소와 포트를 본다면, WAF는 애플리케이션 계층의 내용을 본다. 취약점이 공개됐지만 패치를 즉시 적용하기 어려운 경우, 해당 패턴을 막는 규칙을 먼저 올려 시간을 버는 가상 패치 용도로도 쓰인다. </p>
+<p>WAF의 한계도 분명하다. 업무 규칙을 어긴 정상 형식의 요청, 예를 들어 다른 사람의 주문을 조회하는 요청은 패턴만으로 구분하기 어렵다. 암호화된 본문이나 새로운 변형, 규칙이 없는 경로도 사각지대가 된다. 따라서 WAF는 입력 검증, 인가 검사, 패치를 대신하는 장비가 아니라 앞단에서 공격량을 줄이는 보완 장치로 자리매김해야 한다.</p>
+<h3>9.4.2 봇 탐지와 자동화 공격 방어</h3>
+<p>자동화 프로그램인 봇은 검색 엔진 수집처럼 유익한 경우도 있지만, 가격과 재고 긁어 가기, 한정 상품 사재기, 계정 대량 시도, 인증번호 남용처럼 서비스를 해치는 경우도 많다. 봇 방어는 요청 속도, 접속 환경, 브라우저 특성, 행동 순서 같은 신호를 조합해 자동화 가능성을 판단한다. 단일 신호는 위조하거나 우회하기 쉬우므로, 판단 결과에 따라 지연, 추가 확인, 제한, 차단으로 단계적으로 대응하는 편이 정상 사용자의 불편을 줄인다.</p>
+<p>방어 지점 선택도 중요하다. 로그인, 회원 가입, 쿠폰 발급, 결제처럼 남용 가치가 큰 지점에 집중하고, 일반 조회에는 가벼운 제한을 적용하는 식으로 비용을 배분한다. 봇 방어 결과를 계정 보호 신호와 연결하면, 대량 로그인 시도가 감지될 때 해당 계정에 추가 인증을 요구하는 식의 연계 방어가 가능해진다.</p>
+<aside class="case"><strong>사례 4 · 가상 사례 · 쇼핑몰</strong> — 한 쇼핑몰은 한정판 상품 판매 때마다 자동화 프로그램이 재고를 선점해 일반 고객의 불만이 컸다. 처음에는 주소 단위 차단만 적용했지만, 접속 주소를 바꿔 가며 들어오는 요청을 막지 못했고 공용 네트워크를 쓰는 고객까지 차단됐다. 이후 판매 페이지에 단계적 대기열과 계정 단위 구매 제한을 두고, 비정상 속도와 반복 패턴이 겹칠 때만 추가 확인을 요구하도록 바꾸자 선점이 줄고 오탐 신고도 감소했다.</aside>
+<h3>9.4.3 CDN·엣지에서의 애플리케이션 계층 DDoS 완화</h3>
+<p>CDN은 콘텐츠를 사용자 가까운 엣지 서버에 복사해 두고 제공하므로, 정적 파일 요청이 원본 서버까지 닿지 않는다. 이 분산 구조는 대량 요청이 몰리는 애플리케이션 계층 DDoS 완화에도 도움이 된다. 엣지에서 캐시로 응답하고, 비정상 속도의 요청을 제한하며, 특정 경로나 지역으로 몰리는 트래픽을 흡수하면 원본 서버는 정상 요청 처리에 집중할 수 있다. 검색이나 로그인처럼 연산이 비싼 동적 경로는 캐시가 되지 않으므로 별도의 요청 제한과 대기열 설계가 필요하다.</p>
+<p>배치에서 놓치기 쉬운 점은 원본 서버 우회다. 공격자가 원본 서버의 주소를 알아내 직접 접속하면 CDN과 WAF를 모두 건너뛴다. 원본 서버는 엣지에서 오는 접속만 허용하도록 방화벽을 설정하고, 주소가 노출된 적이 있으면 교체하며, 인증서와 호스트 이름 검증을 함께 적용해야 한다. 캐시 정책도 보안 점검 대상이다. 개인정보가 담긴 응답이 캐시에 저장되지 않도록 헤더를 설정하고, 캐시 키에 사용자 구분이 필요한 경로가 섞이지 않는지 확인해야 한다.</p>
+<h2>9.5 데이터베이스 보안</h2>
+<p>데이터베이스는 공격자가 최종적으로 노리는 자산이 모인 곳이다. 애플리케이션을 통과한 요청이 닿는 마지막 지점이므로, 계정 권한과 질의 방식, 암호화와 기록이 겹겹이 갖춰져야 한다. 그림 9-5는 데이터베이스 보호 계층의 구성을 보여 준다.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 580" width="100%" style="height:auto" role="img" aria-label="데이터베이스 보호 계층과 DLP">
+<style>text{font-family:'Noto Sans KR','Malgun Gothic',sans-serif;fill:#1c2430}.t{font-size:22px;font-weight:700}.h{font-size:17px;font-weight:700}.s{font-size:14px}.xs{font-size:13px}.w{fill:#fff}.mut{fill:#5b6b66}</style>
+<rect width="880" height="580" fill="#f2f8f5"/>
+<text x="440" y="38" text-anchor="middle" class="t">데이터베이스 보호 계층과 DLP</text>
+<rect x="120" y="82" width="640" height="68" rx="12" fill="#0e7c66" stroke="#0e7c66" stroke-width="2"/>
+<text x="440.0" y="112" text-anchor="middle" class="h w">애플리케이션 계층</text>
+<text x="440.0" y="136" text-anchor="middle" class="s w">파라미터화 쿼리 · 객체별 인가 · 응답 최소화</text>
+<rect x="120" y="164" width="640" height="68" rx="12" fill="#ffffff" stroke="#0e7c66" stroke-width="2"/>
+<text x="440.0" y="194" text-anchor="middle" class="h">DB 계정 계층</text>
+<text x="440.0" y="218" text-anchor="middle" class="s">서비스별 계정 · 최소 권한 · 관리자 작업 분리</text>
+<rect x="120" y="246" width="640" height="68" rx="12" fill="#ffffff" stroke="#0e7c66" stroke-width="2"/>
+<text x="440.0" y="276" text-anchor="middle" class="h">저장 보호 계층</text>
+<text x="440.0" y="300" text-anchor="middle" class="s">전송·저장 암호화 · 키 분리 · 백업 보호</text>
+<rect x="120" y="328" width="640" height="68" rx="12" fill="#ffffff" stroke="#0e7c66" stroke-width="2"/>
+<text x="440.0" y="358" text-anchor="middle" class="h">감사 계층</text>
+<text x="440.0" y="382" text-anchor="middle" class="s">접근 기록 · 대량 조회 경보 · 기록 무결성</text>
+<rect x="120" y="410" width="640" height="68" rx="12" fill="#fff7e0" stroke="#d97706" stroke-width="2"/>
+<text x="440.0" y="440" text-anchor="middle" class="h">반출 통제 계층</text>
+<text x="440.0" y="464" text-anchor="middle" class="s">마스킹 · 토큰화 · DLP · 테스트 데이터 분리</text>
+<text x="440" y="528" text-anchor="middle" class="s">한 계층이 뚫려도 다음 계층이 피해 범위를 줄이는 구조가 목표다</text>
+</svg><figcaption class="cap">그림 9-5. 데이터베이스 보호 계층과 DLP. 애플리케이션 검증부터 반출 통제까지 계층을 쌓아 한 지점이 뚫려도 피해 범위가 제한되도록 한다.</figcaption></figure>
+<h3>9.5.1 DB 계정과 최소 권한</h3>
+<p>애플리케이션이 데이터베이스에 접속할 때 쓰는 계정은 서비스별로 분리하고, 필요한 테이블에 필요한 작업만 허용해야 한다. 조회 전용 기능에는 읽기 권한만, 주문 처리에는 해당 테이블의 삽입과 수정만 주는 식이다. 테이블 삭제, 사용자 생성, 파일 입출력 같은 관리자 권한을 애플리케이션 계정에 주면, 애플리케이션이 뚫렸을 때 피해가 데이터 전체로 번진다. 사람의 관리자 작업은 개인 계정으로 수행하고, 공용 관리자 계정의 공유는 피해야 누가 무엇을 했는지 추적할 수 있다.</p>
+<p>권한 설계는 업무 흐름에서 출발한다. 어떤 기능이 어떤 데이터를 읽고 쓰는지 목록화하고, 그 범위를 넘는 권한은 제거하며, 정기적으로 실제 사용 기록과 대조해 쓰이지 않는 권한을 회수한다. 아래 표는 계정 유형별 권한 설계의 예다.</p>
+<div class="tw"><table><thead><tr><th>계정 유형</th><th>허용 범위</th><th>금지 사항</th></tr></thead><tbody><tr><td>조회 전용 서비스 계정</td><td>필요한 테이블·뷰의 읽기</td><td>쓰기, 구조 변경, 다른 스키마 접근</td></tr><tr><td>업무 처리 서비스 계정</td><td>담당 테이블의 삽입·수정·조회</td><td>삭제 권한 남용, 관리자 기능</td></tr><tr><td>배치 작업 계정</td><td>정해진 작업과 시간대의 처리</td><td>상시 접속, 범위 밖 테이블 접근</td></tr><tr><td>운영 관리자 개인 계정</td><td>승인된 변경 작업</td><td>공용 계정 공유, 일상 조회 겸용</td></tr><tr><td>감사 조회 계정</td><td>로그와 기록의 읽기</td><td>원본 데이터 수정</td></tr></tbody></table></div>
+<h3>9.5.2 SQL 인젝션 방어와 파라미터화 쿼리</h3>
+<p>SQL 인젝션은 사용자 입력이 질의문의 구조를 바꿔 의도하지 않은 데이터 조회나 변경을 일으키는 취약점이다. 원리의 상세는 제7장에서 다뤘으므로 여기서는 방어 설계를 정리한다. 핵심 방어는 파라미터화 쿼리다. 질의문의 구조를 먼저 고정하고 입력값은 값으로만 전달하면, 입력에 어떤 문자가 들어 있어도 질의의 의미가 바뀌지 않는다. 문자열을 이어 붙여 질의를 만드는 방식은 입력이 구조로 해석될 여지를 남기므로 피해야 한다. 정렬 기준이나 테이블 이름처럼 값으로 전달할 수 없는 부분은 허용 목록에서 골라 쓰도록 제한한다.</p>
+<pre><code># 입력값을 질의 구조와 분리해 값으로만 전달한다
+cursor.execute(
+    &quot;SELECT id, title FROM posts WHERE author_id = %s AND status = %s&quot;,
+    (author_id, &quot;published&quot;),
+)</code></pre>
+<p>보완 방어도 함께 둔다. 데이터베이스 계정의 최소 권한은 질의가 변조되더라도 닿을 수 있는 범위를 줄이고, 오류 메시지를 사용자에게 그대로 보여 주지 않으면 구조 파악의 단서가 줄어든다. WAF는 알려진 패턴을 앞단에서 거를 수 있지만 변형을 모두 막지는 못하므로 근본 방어를 대신할 수 없다. </p>
+<aside class="case"><strong>사례 5 · 실제 사례 · 통신</strong> — 2015년 영국 통신사 TalkTalk에서는 인수한 회사의 오래된 웹페이지에 남아 있던 SQL 인젝션 취약점이 악용되어 고객 약 156,959명의 이름, 주소, 생년월일, 연락처 등이 유출됐고, 그중 약 15,656명은 은행 계좌 정보까지 포함됐다. 영국 정보위원회(ICO) 조사에서는 같은 취약점을 노린 공격이 앞서 두 차례 있었으나 감시가 부족해 조치로 이어지지 않았고, 데이터베이스 소프트웨어도 오래된 상태였다고 지적했다. ICO는 40만 파운드의 과징금을 부과했다. 오래된 페이지와 자산 목록에서 빠진 시스템이 방어의 사각지대가 된 사례다.</aside>
+<h3>9.5.3 DB 암호화·감사 로그·접근 기록</h3>
+<p>암호화는 데이터의 상태에 맞춰 적용한다. 애플리케이션과 데이터베이스 사이의 전송 구간은 TLS로 보호하고, 저장 매체가 유출되는 경우에 대비해 저장 암호화를 적용하며, 주민등록번호나 결제 정보처럼 특히 민감한 열은 별도로 암호화하거나 토큰으로 대체한다. 다만 저장 암호화는 디스크를 훔쳐 가는 공격에는 유효해도, 정상 계정으로 접속해 대량 조회하는 공격은 막지 못한다. 암호화된 데이터도 권한 있는 질의에는 평문으로 답하기 때문이다. 그래서 암호화는 계정 권한, 감사, 반출 통제와 함께 설계해야 한다.</p>
+<p>감사 로그는 누가, 언제, 어떤 데이터에, 어떤 작업을 했는지를 남긴다. 대량 조회, 권한 변경, 관리자 작업, 평소와 다른 시간대의 접속은 경보로 연결하고, 로그 자체는 수정할 수 없는 별도 저장소에 보관한다. 백업 파일도 데이터베이스와 같은 수준으로 보호해야 한다. 백업이 암호화되지 않은 채 외부 저장소에 있으면 본체를 아무리 지켜도 같은 데이터가 그쪽에서 샌다.</p>
+<h2>9.6 민감정보 보호와 유출 방지</h2>
+<p>모든 데이터를 같은 강도로 지키는 것은 비효율적이고, 정작 중요한 데이터를 놓치게 만든다. 무엇을 얼마나 민감하게 다룰지 정하고, 화면과 파일과 테스트 환경에서 노출 범위를 줄이는 일이 마지막 방어선이다.</p>
+<h3>9.6.1 개인정보·민감정보 식별과 분류</h3>
+<p>먼저 조직이 보유한 데이터를 목록화하고 민감도를 분류해야 한다. 이름과 연락처 같은 일반 개인정보, 건강·금융 정보처럼 피해가 큰 민감정보, 비밀번호 해시와 인증 토큰 같은 보안 비밀, 영업 비밀이 각각 다른 보호 수준을 요구한다. 분류 기준에는 유출 시 피해, 법적 의무, 업무상 필요 범위를 함께 반영한다. 데이터가 어느 시스템과 파일, 백업과 로그에 복사되어 있는지도 함께 파악해야 한다. 존재를 모르는 복사본은 보호할 수 없기 때문이다.</p>
+<p>수집과 보관의 최소화도 분류와 함께 간다. 업무에 필요 없는 정보는 받지 않고, 보관 기간이 지난 정보는 삭제하며, 목적이 다른 용도로 재사용하지 않는 원칙이 유출 시 피해 자체를 줄인다. 로그에 비밀번호나 토큰, 카드 번호가 그대로 남는 일은 흔한 실수이므로, 기록 단계에서 민감값을 가리는 처리를 기본으로 둔다.</p>
+<h3>9.6.2 마스킹·토큰화·가명처리</h3>
+<p>마스킹은 데이터의 일부를 가려 필요한 만큼만 보여 주는 방법이다. 상담 화면에서 전화번호 뒷자리만 확인하게 하거나, 영수증에 카드 번호 일부만 찍는 방식이다. 토큰화는 실제 값을 무작위 토큰으로 바꾸고 대응표는 별도 금고에 보관하는 방법으로, 결제 정보를 다루는 시스템의 범위를 줄이는 데 쓰인다. 가명처리는 식별자를 다른 값으로 바꿔 개인을 직접 알아보기 어렵게 만드는 것으로, 통계와 분석 목적의 데이터 활용에 쓰인다. 다만 다른 정보와 결합하면 재식별될 수 있으므로, 결합 가능성을 평가하고 추가 정보를 분리 보관해야 한다.</p>
+<div class="tw"><table><thead><tr><th>기법</th><th>방식</th><th>적용 예</th><th>주의점</th></tr></thead><tbody><tr><td>마스킹</td><td>일부만 표시하고 나머지를 가림</td><td>홍*동, 010-****-1234</td><td>화면뿐 아니라 인쇄·내보내기에도 적용</td></tr><tr><td>토큰화</td><td>실제 값을 무작위 토큰으로 대체</td><td>카드 번호 대신 결제 토큰 저장</td><td>대응표 보관소의 보호가 핵심</td></tr><tr><td>가명처리</td><td>식별자를 다른 값으로 교체</td><td>분석용 데이터의 회원 번호 교체</td><td>결합을 통한 재식별 가능성 평가</td></tr><tr><td>해시</td><td>되돌릴 수 없는 값으로 변환</td><td>비밀번호 저장</td><td>복원이 필요한 데이터에는 부적합</td></tr></tbody></table></div>
+<p>마스킹은 표시 단계의 통제이므로, 원본을 조회할 수 있는 권한 자체를 줄이는 일과 함께 가야 한다. 화면에서는 가려졌지만 내보내기 파일에는 원본이 담기는 식의 불일치가 흔한 구멍이다. 조회, 인쇄, 다운로드, API 응답까지 같은 기준을 적용해야 한다.</p>
+<aside class="case"><strong>사례 6 · 가상 사례 · 병원</strong> — 한 병원은 진료 예약 시스템의 테스트 환경에 운영 데이터베이스를 그대로 복사해 사용했다. 외부 개발 업체 인력이 테스트 서버에 접속할 수 있었고, 환자 연락처와 진료 과목 정보가 마스킹 없이 들어 있었다. 실제 유출은 확인되지 않았지만, 점검에서 발견되어 테스트 데이터를 가명처리한 합성 데이터로 교체하고 접속 계정을 회수했다. 테스트 환경은 보안 수준이 낮으면서 데이터는 운영과 같은, 전형적인 위험 조합이었다.</aside>
+<h3>9.6.3 데이터 유출 방지(DLP)와 개발·테스트 환경 관리</h3>
+<p>데이터 유출 방지(DLP)는 민감정보가 정해진 경로 밖으로 나가는 것을 탐지하고 막는 통제다. 이메일 첨부, 파일 업로드, 외부 저장 장치 복사, 대량 다운로드 같은 반출 지점에서 내용과 양, 목적지를 검사해 경고하거나 차단한다. </p>
+<p>개발·테스트 환경은 운영과 분리하고, 운영 데이터의 직접 복사를 금지하며, 필요한 경우 마스킹이나 가명처리를 거친 데이터만 사용한다. 테스트 계정과 관리자 권한은 기간을 정해 발급하고 종료 시 회수하며, 외부 업체의 접속은 별도 계정과 기록으로 관리한다. 운영 환경의 비밀값이 개발 환경 설정 파일에 복사되는 일도 막아야 한다. 환경이 다르다는 이유로 통제를 느슨하게 두면, 공격자는 가장 약한 환경에서 얻은 정보로 운영 환경의 문을 두드린다.</p>
+<aside class="case"><strong>사례 7 · 가상 사례 · 공공</strong> — 한 공공기관의 민원 처리 시스템에서는 담당자 계정으로 짧은 기간에 수만 건의 민원인 정보가 조회·내보내기됐다. 감사 로그 경보가 설정되어 있지 않아 정기 점검에서야 발견됐고, 업무상 필요가 없는 조회였음이 확인됐다. 이후 대량 내보내기에는 사유 입력과 승인 절차를 붙이고, 조회 건수가 기준을 넘으면 즉시 경보가 가도록 했으며, 화면과 파일에 같은 마스킹 기준을 적용했다. 권한이 있는 사용자의 남용은 기술 통제와 절차 통제를 함께 써야 줄일 수 있다.</aside>
+<h2>흔한 오해</h2>
+<aside class="warn"><strong>흔한 오해</strong> — &quot;HTTPS를 적용했으니 웹 보안은 끝났다&quot;, &quot;WAF가 있으니 코드 검증은 덜 중요하다&quot;, &quot;데이터베이스를 암호화했으니 유출돼도 안전하다&quot;는 모두 절반만 맞는 말이다. HTTPS는 전송 구간을 지킬 뿐 애플리케이션 규칙 위반을 막지 못하고, WAF는 알려진 패턴을 거를 뿐 업무 로직의 인가 검사를 대신하지 못하며, 저장 암호화는 정상 계정의 대량 조회를 막지 못한다. 각 통제가 맡는 구간을 정확히 알고 겹쳐 쌓는 것이 심층 방어다.</aside>
+<h2>체크리스트: 웹·애플리케이션·데이터베이스 보안 점검</h2>
+<ul><li>가격·권한·소유자 같은 판단 근거를 서버가 자기 데이터로 다시 확인하는가</li><li>세션 식별자가 무작위 값이며 로그인·권한 변경 시 교체되고 로그아웃 시 무효화되는가</li><li>세션 쿠키에 Secure, HttpOnly, SameSite가 적용되고 범위가 좁게 지정되어 있는가</li><li>HSTS, CSP 등 보안 헤더가 설정되어 있고 CSP 위반 보고를 확인하는가</li><li>API의 모든 경로에 인증이 적용되고 자원마다 객체 단위 인가를 검사하는가</li><li>API 키와 토큰이 코드·로그·주소에 남지 않으며 노출 시 폐기 절차가 있는가</li><li>로그인, 쿠폰, 인증번호 등 남용 가치가 큰 기능에 요청 제한과 경보가 있는가</li><li>원본 서버가 CDN·WAF를 거치지 않은 직접 접속을 거부하는가</li><li>데이터베이스 계정이 서비스별로 분리되고 최소 권한만 부여되어 있는가</li><li>모든 질의가 파라미터화 쿼리를 쓰고 문자열 결합 질의가 남아 있지 않은가</li><li>대량 조회와 관리자 작업에 감사 로그와 경보가 연결되어 있는가</li><li>개인정보가 분류되어 있고 화면·파일·API에 같은 마스킹 기준이 적용되는가</li><li>개발·테스트 환경에 운영 데이터와 운영 비밀값이 복사되어 있지 않은가</li></ul>
+<h2>토론·연습 문제</h2>
+<ol><li>쇼핑몰의 결제 금액이 브라우저에서 계산되어 서버로 전송되는 구조의 위험을 설명하고, 서버 쪽 검증 설계를 제시하시오.<br>해설 방향: 클라이언트 값은 조작 가능하므로 서버가 상품 가격과 할인 정책을 자기 데이터로 다시 계산해 대조해야 함을 짚는다.</li><li>세션 쿠키에 Secure, HttpOnly, SameSite를 각각 적용하지 않았을 때 생기는 위험을 구분해 설명하시오.<br>해설 방향: 평문 전송 도청, 스크립트에 의한 값 탈취, 교차 사이트 요청에 쿠키가 실리는 문제를 각각 연결한다.</li><li>로그인한 사용자가 다른 사용자의 예약 정보를 API로 조회할 수 있는 상황을 가정하고, 인증과 인가의 관점에서 원인과 수정을 설명하시오.<br>해설 방향: 인증 통과와 객체 인가 누락을 구분하고, 자원마다 소유자 확인과 응답 필드 최소화를 제시한다.</li><li>WAF를 도입한 뒤에도 애플리케이션 패치와 입력 검증이 필요한 이유를 WAF의 한계와 함께 설명하시오.<br>해설 방향: 업무 규칙 위반과 새로운 변형은 패턴으로 막기 어렵고, WAF는 가상 패치와 공격량 감소를 맡는 보완 장치임을 설명한다.</li><li>운영 데이터베이스를 테스트 환경에 복사해 쓰던 조직이 안전한 테스트 데이터 체계를 갖추려면 무엇을 바꿔야 하는지 제시하시오.<br>해설 방향: 마스킹·가명처리·합성 데이터 사용, 환경 분리, 계정 기간 관리, 운영 비밀값 복사 금지를 연결한다.</li></ol>
+<h2>핵심 요약</h2>
+<ul><li>웹 서비스는 브라우저, 웹 서버, 애플리케이션 서버, 데이터베이스가 이어진 구조이며, 신뢰 경계를 넘는 데이터는 서버에서 검증한다.</li><li>클라이언트 측 검증은 사용자 경험을 돕는 장치일 뿐이며, 가격·권한·소유자 판단은 서버가 확정한다.</li><li>세션 식별자는 무작위 값으로 만들고 교체·만료·무효화를 관리하며, 쿠키 속성으로 노출 경로를 줄인다.</li><li>보안 헤더와 CSP는 브라우저 사용 규칙을 정해 스크립트 삽입과 정보 유출의 범위를 제한한다.</li><li>API에서는 인증과 인가를 구분해 자원마다 소유자와 역할을 확인하고, 키·토큰 관리와 요청 제한으로 남용을 줄인다.</li><li>WAF·봇 방어·CDN은 앞단에서 공격량을 줄이는 보완 장치이며, 원본 서버 직접 접근을 막아야 우회를 방지할 수 있다.</li><li>데이터베이스는 계정 최소 권한, 파라미터화 쿼리, 암호화, 감사 로그를 겹쳐 보호한다.</li><li>개인정보는 분류와 최소 수집이 출발점이며, 마스킹·토큰화·가명처리와 DLP, 테스트 환경 관리로 유출 범위를 줄인다.</li></ul>
+<h2>용어 정리</h2>
+<div class="tw"><table><thead><tr><th>용어</th><th>의미</th></tr></thead><tbody><tr><td>신뢰 경계</td><td>신뢰 수준이 달라지는 지점으로, 넘는 데이터는 검증이 필요한 경계</td></tr><tr><td>세션 식별자</td><td>로그인 상태를 이어 붙이기 위해 브라우저와 서버가 주고받는 무작위 값</td></tr><tr><td>CSP</td><td>실행할 스크립트와 불러올 자원의 출처를 허용 목록으로 제한하는 정책</td></tr><tr><td>웹 스키밍</td><td>결제 페이지에 삽입된 스크립트가 입력 정보를 몰래 복사해 보내는 수법</td></tr><tr><td>객체 단위 인가</td><td>자원마다 소유자와 역할을 확인하는 인가 검사</td></tr><tr><td>요청 제한</td><td>계정·주소·자원 단위로 요청 횟수와 속도를 제한하는 통제</td></tr><tr><td>WAF</td><td>HTTP 요청 내용을 검사해 공격 패턴을 차단하는 웹 애플리케이션 방화벽</td></tr><tr><td>파라미터화 쿼리</td><td>질의 구조를 고정하고 입력값을 값으로만 전달하는 질의 방식</td></tr><tr><td>마스킹·토큰화</td><td>일부를 가려 보여 주거나 실제 값을 무작위 토큰으로 대체하는 기법</td></tr><tr><td>DLP</td><td>민감정보가 정해진 경로 밖으로 반출되는 것을 탐지·차단하는 통제</td></tr><tr><td>가명처리</td><td>식별자를 다른 값으로 바꿔 개인을 직접 알아보기 어렵게 만드는 처리</td></tr><tr><td>감사 로그</td><td>누가 언제 어떤 데이터에 접근했는지를 남기는 기록</td></tr></tbody></table></div>
+<h2>다음 장으로</h2>
+<p>이 장에서는 웹 서비스와 API, 데이터베이스라는 애플리케이션 계층에서 데이터를 보호하는 방법을 살펴봤다. 그러나 애플리케이션이 올라가는 서버와 단말, 컨테이너와 클라우드 환경의 설정이 무너지면 이 계층의 방어도 함께 흔들린다. 다음 제10장 서버·엔드포인트·클라우드 시스템 보안에서는 운영 환경별 하드닝과 원격 관리, 엔드포인트와 모바일, 가상화와 컨테이너, 클라우드 설정 점검까지 실제 운영 환경의 통제를 살펴본다.</p>
+</main><footer>시스템보안개론 제9장 · 웹·애플리케이션·데이터베이스 보안</footer></body></html>
